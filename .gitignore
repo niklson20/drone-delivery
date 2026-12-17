@@ -13,6 +13,9 @@ TestResults/
 # Service Fabric paket aplikacije
 pkg/
 
+# NuGet paketi iz packages.config (DroneDelivery.sfproj)
+packages/
+
 # Materijal sa predmeta, ostaje samo lokalno
 docs/teorija/
 

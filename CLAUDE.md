@@ -30,7 +30,7 @@ Zadatak se pokreće komandom `/zadatak <broj>`, nezavisno provjerava sa `/provje
 
 ```powershell
 # rješenje i paket aplikacije: MSBuild iz Visual Studio-a 2022 (tech.md 11.1)
-& (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe) DroneDelivery.sln /p:Configuration=Release
+& (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe) DroneDelivery.sln /restore /p:RestorePackagesConfig=true /p:Configuration=Release
 
 dotnet test Tests                                   # bez klastera
 .\skripte\deploy.ps1 -SlotSeconds 5 -TestMode       # čista instalacija; briše sve podatke

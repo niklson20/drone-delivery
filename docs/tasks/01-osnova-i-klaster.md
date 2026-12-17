@@ -16,7 +16,7 @@
   Provjera: `git status` ne prikazuje `.env`, a `git check-ignore .env` ga ispisuje.
 - [x] **1.2 Klaster.** Lokalni klaster sa 5 čvorova: u Service Fabric Local Cluster Manager-u izabrati „Switch Cluster Mode → 5 Node", ili pokrenuti `DevClusterSetup.ps1` iz SDK-a.
   Provjera: Service Fabric Explorer na `http://localhost:19080` prikazuje 5 zdravih čvorova, a `Connect-ServiceFabricCluster localhost:19000` uspijeva.
-- [ ] **1.3 Rješenje.** `DroneDelivery.sln` sa svim projektima iz tech.md 2, uključujući `Infrastructure` i `Tests.Integration`. Svih šest servisa postoje kao prazni okviri, ali već sa konačnim particijama, brojem replika i instanci iz tech.md 2.2. Tako je mjerenje memorije u 1.9 stvarno. Svi projekti ciljaju `net8.0` i `win-x64`, koriste SF pakete 8.8.121 i imaju `<Nullable>enable</Nullable>`.
+- [x] **1.3 Rješenje.** `DroneDelivery.sln` sa svim projektima iz tech.md 2, uključujući `Infrastructure` i `Tests.Integration`. Svih šest servisa postoje kao prazni okviri, ali već sa konačnim particijama, brojem replika i instanci iz tech.md 2.2. Tako je mjerenje memorije u 1.9 stvarno. Svi projekti ciljaju `net8.0` i `win-x64`, koriste SF pakete 8.8.121 i imaju `<Nullable>enable</Nullable>`.
   Provjera: rješenje se prevodi MSBuild-om iz Visual Studio-a bez grešaka, a `dotnet test Tests` se izvršava, i sa 0 testova.
 - [ ] **1.4 Infrastructure.** Zajednički kod koji zavisi od Service Fabric-a (tech.md 2.1 i 4):
   - `AppSettings` čita sekciju `App` iz konfiguracionog paketa `Config` u tipizovana svojstva iz tech.md 9. Vrijednost koja nedostaje ili je neispravna zaustavlja servis pri pokretanju. Jedini izuzetak je `LlmApiKey`, koji može biti prazan.

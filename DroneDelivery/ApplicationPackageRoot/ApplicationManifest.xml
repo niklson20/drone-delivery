@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationManifest ApplicationTypeName="DroneDeliveryType"
+                     ApplicationTypeVersion="1.0.0"
+                     xmlns="http://schemas.microsoft.com/2011/01/fabric"
+                     xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Parameters>
+  </Parameters>
+
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="DeliveryOrchestratorPkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="OrderServicePkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="DroneServicePkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="AirspaceServicePkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="ClientPkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+  <ServiceManifestImport>
+    <ServiceManifestRef ServiceManifestName="AssistantServicePkg" ServiceManifestVersion="1.0.0" />
+    <ConfigOverrides />
+  </ServiceManifestImport>
+
+  <!-- Particije, replike i instance iz tech.md 2.2. SharedProcess: jedan proces servisa po čvoru (T9). -->
+  <DefaultServices>
+    <Service Name="DeliveryOrchestrator" ServicePackageActivationMode="SharedProcess">
+      <StatefulService ServiceTypeName="DeliveryOrchestratorType" TargetReplicaSetSize="3" MinReplicaSetSize="3">
+        <UniformInt64Partition PartitionCount="4" LowKey="-9223372036854775808" HighKey="9223372036854775807" />
+      </StatefulService>
+    </Service>
+    <Service Name="OrderService" ServicePackageActivationMode="SharedProcess">
+      <StatefulService ServiceTypeName="OrderServiceType" TargetReplicaSetSize="3" MinReplicaSetSize="3">
+        <UniformInt64Partition PartitionCount="4" LowKey="-9223372036854775808" HighKey="9223372036854775807" />
+      </StatefulService>
+    </Service>
+    <Service Name="DroneService" ServicePackageActivationMode="SharedProcess">
+      <StatefulService ServiceTypeName="DroneServiceType" TargetReplicaSetSize="3" MinReplicaSetSize="3">
+        <NamedPartition>
+          <Partition Name="zone-0" />
+          <Partition Name="zone-1" />
+          <Partition Name="zone-2" />
+          <Partition Name="zone-3" />
+        </NamedPartition>
+      </StatefulService>
+    </Service>
+    <Service Name="AirspaceService" ServicePackageActivationMode="SharedProcess">
+      <StatefulService ServiceTypeName="AirspaceServiceType" TargetReplicaSetSize="3" MinReplicaSetSize="3">
+        <UniformInt64Partition PartitionCount="4" LowKey="-9223372036854775808" HighKey="9223372036854775807" />
+      </StatefulService>
+    </Service>
+    <Service Name="Client" ServicePackageActivationMode="SharedProcess">
+      <StatelessService ServiceTypeName="ClientType" InstanceCount="1">
+        <SingletonPartition />
+      </StatelessService>
+    </Service>
+    <Service Name="AssistantService" ServicePackageActivationMode="SharedProcess">
+      <StatelessService ServiceTypeName="AssistantServiceType" InstanceCount="2">
+        <SingletonPartition />
+      </StatelessService>
+    </Service>
+  </DefaultServices>
+</ApplicationManifest>

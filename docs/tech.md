@@ -14,7 +14,8 @@ Ovaj dokument opisuje **kako** sistem radi: servise, pozive, vrijeme, oporavak, 
 | Skripte | Windows PowerShell 5.1 |
 | Testovi | xUnit; `Tests` bez klastera, `Tests.Integration` nad lokalnim klasterom (T12) |
 | Logovi | `Microsoft.Extensions.Logging` sa JSON izlazom na konzolu i `ConsoleRedirection` (T13) |
-| Prevođenje | MSBuild iz Visual Studio-a 2022 za rješenje i paket aplikacije; `dotnet test` za testne projekte |
+| Prevođenje | MSBuild iz Visual Studio-a 2022 za rješenje i paket aplikacije, uvijek sa `/restore /p:RestorePackagesConfig=true`; `dotnet test` za testne projekte |
+| Paket aplikacije | `DroneDelivery.sfproj` dobija cilj `Package` iz NuGet paketa `Microsoft.VisualStudio.Azure.Fabric.MSBuild` 1.7.9, preko `packages.config`, kao u šablonu Visual Studio-a; paket se vraća u `packages/`, koji nije u git-u |
 
 Probni projekat sa SF paketima 8.8.121 prevodi se i pokreće na `net8.0`. Rad na klasteru još nije proban; to je prvi korak u poglavlju 12.
 
@@ -743,7 +744,7 @@ Restart-ServiceFabricReplica -ServiceName fabric:/DroneDelivery/AirspaceService 
 
 ### 11.1 deploy.ps1
 
-1. Nađe MSBuild preko `vswhere.exe` i pakuje aplikaciju: `msbuild DroneDelivery\DroneDelivery.sfproj /t:Package /p:Configuration=Release`. Paket je u `DroneDelivery\pkg\Release`.
+1. Nađe MSBuild preko `vswhere.exe` i pakuje aplikaciju: `msbuild DroneDelivery\DroneDelivery.sfproj /restore /p:RestorePackagesConfig=true /t:Package /p:Configuration=Release`. Paket je u `DroneDelivery\pkg\Release`.
 2. Pročita `LLM_API_KEY` iz `.env` i ukloni razmake i navodnike oko vrijednosti. Ako datoteke ili ključa nema, vrijednost je prazna i ispisuje se upozorenje.
 3. `Connect-ServiceFabricCluster localhost:19000`.
 4. Ako postoji `fabric:/DroneDelivery`: `Remove-ServiceFabricApplication -Force`, zatim `Unregister-ServiceFabricApplicationType -Force` za svaku registrovanu verziju tipa `DroneDeliveryType`. Uklanjanje aplikacije briše i stanje svih replika.
