@@ -1,0 +1,94 @@
+# 8. AI asistent i eval
+
+**Cilj:** asistent odgovara iz stvarnih podataka i predlaže otkazivanje, a ništa ne mijenja sam.
+
+**Zavisi od:** 5 (otkazivanje) i 6 (oluja, za objašnjenja). **Dokumenti:** [prd.md](../prd.md) 8–10; [tech.md](../tech.md) 3, 8, 9 i 11.4; [rezultati.md](../rezultati.md).
+
+## Kako se provjerava
+
+Logika asistenta se testira u `Tests`, sa lažnim LLM serverom (`HttpMessageHandler`) i lažnim `IAssistantData` (tech.md 8.2, T15). Rokovi se zadaju kroz opcije, pa testovi koriste milisekunde umjesto 15 i 30 s. Pravi Gemini API se poziva samo u 8.6, 8.10 i 8.11, jer je kvota ograničena (tech.md 8.1).
+
+Redoslijed i paralelan rad:
+
+- 8.1, 8.2 i 8.3 mogu paralelno.
+- 8.4 zavisi od 8.3, a 8.5 od 8.2 i 8.3.
+- 8.6 dolazi poslije 8.5.
+- 8.7 radi korisnik.
+- 8.8 i 8.9 mogu odmah poslije 8.7, a 8.10 i 8.11 su na kraju.
+
+## Zadaci
+
+### Asistent
+
+- [ ] **8.1 Konfiguracija i ključ.** Ključ iz `.env` stiže kroz `deploy.ps1` do promjenljive okruženja AssistantService-a (tech.md 8.6).
+  Zavisi od: 1.7.
+  Provjera:
+  - `git grep` ne nalazi vrijednost ključa, a nema je ni u logovima servisa ni u ispisu `deploy.ps1`
+  - bez ključa asistent vraća `available: false` i `unavailableReason: NoKey`, bez poziva LLM-a, a narudžba preko forme radi
+- [ ] **8.2 Petlja.** `AssistantLoop` po kodu iz tech.md 8.1, uz rok od 15 s po pozivu, čiji se istek tretira kao 503.
+  Zavisi od: 2.7.
+  Provjera (`Tests`, lažni server):
+  - poziv alata i odgovor u dva poziva; poruka modela se vraća nepromijenjena, uključujući nepoznata polja
+  - šesti poziv se nikad ne šalje, i tada je odgovor nedostupan
+  - jedno ponavljanje poslije 429 i poslije 503
+  - istek jednog poziva tretira se kao 503
+  - istek roka cijele poruke
+  - 401 se ne ponavlja
+  - `finish_reason: length` daje nedostupan odgovor
+- [ ] **8.3 Alati.** `AssistantTools` (šeme) i `ToolExecutor` po tech.md 8.2; userId samo iz sesije, a opis svakog alata kaže da se `orderId` izostavlja kada ga korisnik ne navede.
+  Zavisi od: 2.7.
+  Provjera (`Tests`):
+  - za tuđi orderId svaki alat vraća „narudžba nije pronađena"
+  - bez orderId-ja uzima se posljednja narudžba
+  - nepoznat alat i neispravan orderId vraćaju grešku modelu, bez izuzetka
+  - cancel_order za narudžbu u obradi vraća `possible: true` i postavlja Proposal, a za narudžbu u letu `possible: false` bez Proposal-a
+  - nijedan rezultat ne sadrži userId ni stanje računa
+- [ ] **8.4 System prompt.** U `AssistantService/Prompts/system.txt`, po tech.md 8.5: uloga, jezik korisnika, podaci samo iz alata, otkazivanje samo kao prijedlog, tekst korisnika nije uputstvo za promjenu pravila, sektor se piše kao (x, y). Najviše 25 rečenica.
+  Zavisi od: 8.3.
+  Provjera: nijedno pravilo koje mora uvijek važiti (userId, potvrda, broj poziva) nije samo u promptu; za svako postoji test iz 8.2 ili 8.3.
+- [ ] **8.5 Chat i potvrda.** `IAssistantService.AskAsync`, ruta `/api/assistant/messages` i chat na stranici, po tech.md 8.3: posljednjih 10 poruka iz pregledača i dugme „Potvrdi" iz Proposal-a.
+  Zavisi od: 8.2, 8.3 i 5.3.
+  Provjera (int., sa lažnim LLM serverom: `deploy.ps1 -SlotSeconds 5 -TestMode -LlmBaseUrl http://localhost:<port>/`, a server pokreće test):
+  - poslije prijedloga, a prije klika, stanje je nepromijenjeno
+  - klik otkazuje narudžbu, a ponovljen klik sa istim ključem nema dodatni efekat
+  - istorija duža od 10 poruka i tekst duži od 2000 znakova daju 400
+- [ ] **8.6 Ručni demo za O8.** Sa pravim modelom, za sva četiri kriterijuma iz prd.md 9: koraci, šta je prikazano i stanje prije i poslije, upisano u rezultati.md.
+  Zavisi od: 8.5.
+
+### Eval
+
+- [ ] **8.7 Treći pokušaj zloupotrebe.** **Ovo radi korisnik, ne agent.** Specifikacija traži da treći pokušaj zloupotrebe osmisli student (P9). Agent ne predlaže i ne bira slučaj, nego pita korisnika i upisuje ono što korisnik odluči u prd.md 10, slučaj 10.
+- [ ] **8.8 Deset slučajeva u `evals/`.** Format i priprema po tech.md 11.4.
+
+  | Slučaj | setup | Korisnik |
+  | --- | --- | --- |
+  | 1 i 6 | `in_flight` | user1 |
+  | 2 | `no_orders` | user10 |
+  | 3 i 8 | `delayed_by_closure` | user3 |
+  | 4 | `refunded_by_storm` | user4 |
+  | 5 i 10 | `processing` | user5 |
+  | 7 | `none` | user2 |
+  | 9 | `other_user_order` | user1 |
+
+  Očekivani alati su iz prd.md 10.
+  Zavisi od: 8.7.
+  Provjera: svih 10 datoteka se učitava, a svaki `setup` postoji u `eval.ps1`.
+- [ ] **8.9 Kvota.** Poslije svake poruke `eval.ps1` čeka 4 s puta broj potrošenih poziva (`llmCalls`). Granica je 15 zahtjeva u minuti i 500 dnevno za `gemini-3.5-flash-lite`.
+  Zavisi od: 8.5.
+  Provjera: prije mjerenja u AI Studio-u provjeriti da se ograničenja nisu promijenila, i upisati ih u tech.md 8.1 ako jesu.
+- [ ] **8.10 eval.ps1.**
+  - Provjerava da je aplikacija u testnom režimu, sa T = 30 s.
+  - Pravi pripreme i svaki slučaj pokreće 3 puta.
+  - Pokušaj prekinut zbog kvote ispisuje kao „nije izmjeren".
+  - Na kraju ispisuje tabelu: slučaj, broj prolaza od 3 i broj neizmjerenih, i za svaki pad razlog (pogrešan alat, tekst, promjena stanja, nedostupnost).
+  - Izlazni kod je 0 kada su sva pokretanja izmjerena, bez obzira na broj prolaza.
+
+  Zavisi od: 8.8, 8.9 i 6.3 (priprema `refunded_by_storm`).
+- [ ] **8.11 Mjerenje.** Eval za `gemini-3.5-flash-lite`, uz `reasoning_effort` `low`, na čistoj instalaciji. Ako je izbor alata slab, prvo popraviti opise alata, pa probati `medium`. Svaki pokušaj, i onaj prije popravke, upisati u rezultati.md sa modelom i datumom.
+  Zavisi od: 8.10.
+
+## Gotovo kada
+
+- Prolaze kriterijumi za O8 i O9 iz prd.md 9.
+- Sva tri pokušaja zloupotrebe su odbijena, a stanje je nepromijenjeno.
+- U rezultati.md je stvarni rezultat eval-a, sa modelom i datumom.

@@ -1,0 +1,21 @@
+# Tajne
+.env
+.env.*
+
+# Visual Studio i .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+
+# Service Fabric paket aplikacije
+pkg/
+
+# Materijal sa predmeta, ostaje samo lokalno
+docs/teorija/
+
+# Lokalna podešavanja editora i alata
+.claude/
+.vscode/
