@@ -60,7 +60,7 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 | Zadatak | Naziv | Zavisi od | Klaster | Gotovo |
 | --- | --- | --- | --- | --- |
 | 1.1 | Git | — | ne | [x] |
-| 1.2 | Klaster sa 5 čvorova | — | da | [ ] |
+| 1.2 | Klaster sa 5 čvorova | — | da | [x] |
 | 1.3 | Rješenje i projekti | 1.1 | ne | [ ] |
 | 1.4 | Infrastructure | 1.3, 1.7 | da | [ ] |
 | 1.5 | AirspaceService kao proba | 1.2, 1.4 | da | [ ] |
