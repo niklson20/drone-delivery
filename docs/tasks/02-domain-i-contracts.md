@@ -31,7 +31,7 @@
   - orderId ima 32 mala heksadecimalna znaka, isti ulaz uvijek daje isti orderId, a drugi korisnik sa istim ključem drugi
   - slotKey za slot 29957043 je `4-3|000029957043`
   - Idempotency-Key od 65 znakova, sa razmakom ili prazan se odbija
-- [ ] **2.5 Zapisi i enumi.** Svi zapisi iz db.md 4–7 u `Domain`, kao `[DataContract] sealed record` sa `init` svojstvima i nizovima `T[]`. Enumi: OrderStatus, SagaState, DroneStatus, AssignmentState, FlightState, PairState, LedgerType, StopReason i ostali iz db.md, i svi enumi ishoda iz tech.md 4 (npr. `ReserveOutcome`), jer ih koristi `SagaDecider` (tech.md 5.5).
+- [x] **2.5 Zapisi i enumi.** Svi zapisi iz db.md 4–7 u `Domain`, kao `[DataContract] sealed record` sa `init` svojstvima i nizovima `T[]`. Enumi: OrderStatus, SagaState, DroneStatus, AssignmentState, FlightState, PairState, LedgerType, StopReason i ostali iz db.md, i svi enumi ishoda iz tech.md 4 (npr. `ReserveOutcome`), jer ih koristi `SagaDecider` (tech.md 5.5).
   Provjera: svaki zapis, popunjen vrijednostima koje nisu podrazumijevane, prolazi kroz `DataContractSerializer` i nazad. Poređenje je po vrijednosti svih svojstava, uključujući elemente nizova.
 - [ ] **2.6 Prelazi i razlozi.** `OrderTransitions`, `SagaTransitions` i `Reasons`.
   Provjera:

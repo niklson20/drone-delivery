@@ -133,7 +133,7 @@ Narudžbe jednog korisnika dobijaju se filtriranjem particije po UserId. Za neko
 
 ### `ledger`: txId → LedgerEntry
 
-Nepromjenljiv dnevnik svih novčanih operacija: TxId, OrderId, UserId, Type, AmountCents, At.
+Nepromjenljiv dnevnik svih novčanih operacija: TxId, OrderId, UserId, Type, AmountCents, At. OrderId je null samo za Seed, koja ne pripada narudžbi. AmountCents je uvijek pozitivan, a smjer određuje Type.
 
 | Type | txId | Account | Order |
 | --- | --- | --- | --- |
@@ -199,6 +199,8 @@ Pravi se pri polijetanju i ostaje kao istorija. `Visited` je dokaz kuda je dron 
 ### `droneOutbox`: `{orderId}|{događaj}` → DroneEvent
 
 Događaji za orkestrator: Delivered i Aborted. Pravila su u poglavlju 9.
+
+Polja: OrderId, Type (Delivered ili Aborted), AbortK (k) i ClosureId. AbortK i ClosureId postoje samo za Aborted.
 
 ### Transakcije
 
@@ -290,7 +292,7 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | Pairs | ReservedPair[] | (SectorId, Slot, State); State je Pending, Reserved ili Released |
 | Charged | bool | da li kompenzacija mora da vrati novac; postaje true tek kada Charge vrati Charged |
 | CompensationStep | CompensationStep? | dokle je stigla kompenzacija: Refund, ReleaseSlots, ReleaseDrone ili FinishOrder; postoji samo u stanju Compensating |
-| FailedAttempts | FailedAttempt[] | (Attempt, SectorId, Slot, uzrok, ClosureId) |
+| FailedAttempts | FailedAttempt[] | (Attempt, SectorId, Slot, Cause, ClosureId); Cause je `ReserveOutcome` (Taken, Closed, SlotStarted ili AlreadyReleased), a ClosureId postoji samo uz Closed |
 | StopStatus, StopReason | OrderStatus?, StopReason? | konačno stanje i razlog; upisuju se pri prelazu u Compensating, StormReturning ili Done |
 | StormClosureId | string? | oluja koja je pogodila narudžbu |
 | AbortK | int? | broj sektora koje je dron prošao prije prekida; upisuje se u StormReturning (tech.md 7) |
@@ -368,6 +370,8 @@ Signal ne mijenja razlog sage koja se već zaustavlja iz drugog razloga, npr. zb
 | cancel | `{orderId}\|cancel` | potvrda korisnika | Idempotency-Key potvrde, vrijeme |
 | storm | `{orderId}\|storm\|{closureId}` | AirspaceService | StormNotice |
 | flight | `{orderId}\|flight\|{događaj}` | DroneService | DroneEvent: Delivered ili Aborted, k, closureId |
+
+Vrijednost je jedan zapis `Signal` sa poljima Type (Cancel, Storm ili Flight), At (trenutak upisa) i tri polja od kojih je postavljeno samo ono koje odgovara vrsti: IdempotencyKey za Cancel, Storm (StormNotice) za Storm i Flight (DroneEvent) za Flight.
 
 Ključ je isti pri svakom ponavljanju, pa dupla potvrda ili dupla poruka nema dodatni efekat. Signal za završenu sagu se potvrđuje, ali ne upisuje. Signali se brišu u transakciji koja upisuje Done.
 
