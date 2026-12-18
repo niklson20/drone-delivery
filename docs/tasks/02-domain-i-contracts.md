@@ -23,7 +23,7 @@
   - (−1, 0) i (10, 3) su odbijeni sa OutOfGrid
   - (4, 3) daje zonu 0, rutu (3, 2), (4, 2), (4, 3) i 390 centi
   - za s0 = 29957041 i d = 3: posljednji slot leta je …043, slobodan od …047, a prekid u drugom sektoru daje …045, kao u db.md 10
-- [ ] **2.4 Ključevi.** `Keys` i `PartitionKeyHelper` po db.md 2 i 3, uz `PartitionIndex(key, 4)` za opseg cijelog Int64.
+- [x] **2.4 Ključevi.** `Keys` i `PartitionKeyHelper` po db.md 2 i 3, uz `PartitionIndex(key, 4)` za opseg cijelog Int64.
   Provjera:
   - `ForSector("4-3")` je `-535634175959103844`
   - raspodjela 100 sektora je 33, 25, 24, 18, a rute na više particija su 71 od 80
