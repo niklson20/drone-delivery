@@ -34,7 +34,7 @@
   - Dva uzastopna pokretanja uspijevaju, a podaci iz prvog su nestali.
   - Vrijednost ključa se ne pojavljuje u ispisu skripte, ni sa `-Verbose`.
   - Bez `.env` instalacija uspijeva, sa praznim `LlmApiKey`.
-- [ ] **1.8 Prvi integracioni test.** `Tests.Integration` (tech.md 11.2) upisuje vrijednost preko `ServiceProxy`, obara primarnu repliku te particije preko `FabricClient.FaultManager.RestartReplicaAsync` i čita vrijednost ponovo, sa ponavljanjem dok particija ne postane dostupna, najviše 30 s. Pad provjeriti i ručno, komandom iz tech.md 11.
+- [x] **1.8 Prvi integracioni test.** `Tests.Integration` (tech.md 11.2) upisuje vrijednost preko `ServiceProxy`, obara primarnu repliku te particije preko `FabricClient.FaultManager.RestartReplicaAsync` i čita vrijednost ponovo, sa ponavljanjem dok particija ne postane dostupna, najviše 30 s. Pad provjeriti i ručno, komandom iz tech.md 11.
   Provjera: test prolazi 3 puta zaredom. Vrijednost je sačuvana, a primarna replika je promijenjena ili obnovljena.
 - [ ] **1.9 Mjerenje memorije.** Kada je instalirana cijela aplikacija (48 replika i 3 instance), zabilježiti u tech.md 2.2 ukupno zauzetu i slobodnu memoriju i memoriju procesa `Fabric*` i servisa.
 
