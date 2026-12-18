@@ -30,13 +30,15 @@ Zadatak se pokreće komandom `/zadatak <broj>`, nezavisno provjerava sa `/provje
 
 ```powershell
 # rješenje i paket aplikacije: MSBuild iz Visual Studio-a 2022 (tech.md 11.1)
-& (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe) DroneDelivery.sln /restore /p:RestorePackagesConfig=true /p:Configuration=Release
+& (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find MSBuild\**\Bin\MSBuild.exe) DroneDelivery.sln /restore /p:RestorePackagesConfig=true /p:Configuration=Release -v:minimal -nologo
 
-dotnet test Tests                                   # bez klastera
-.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode       # čista instalacija; briše sve podatke
-dotnet test Tests.Integration                       # nad instaliranom aplikacijom
-dotnet test Tests --filter Zadatak=2.3             # samo provjere jednog zadatka
+dotnet test Tests -c Release --no-build --nologo -v q                              # bez klastera
+.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode                                      # čista instalacija; briše sve podatke
+dotnet test Tests.Integration -c Release --no-build --nologo -v q                  # nad instaliranom aplikacijom
+dotnet test Tests -c Release --no-build --nologo -v q --filter Zadatak=2.3        # samo provjere jednog zadatka
 ```
+
+Testovi se pokreću nad onim što je MSBuild preveo (`-c Release --no-build`), pa se rješenje prevodi poslije svake izmjene koda, prije testova. Inače se testira stari kod. Zastavice `-v:minimal`, `-nologo` i `-v q` ostavljaju u ispisu samo greške, padove i sažetak. Uz neku drugu verziju ispisa samo se troši više tokena.
 
 Skripte su za Windows PowerShell 5.1, ne za `pwsh`.
 
