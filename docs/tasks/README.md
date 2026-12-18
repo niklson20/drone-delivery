@@ -19,6 +19,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 - Zadatak se označava tek kada ga korisnik provjeri i prihvati, sa `/zadatak oznaci <broj>`, i to na dva mjesta: u datoteci cjeline i u tabeli ispod. Agent ga ne označava sam.
 - Cjelina je gotova kada prođe sve iz njenog odjeljka „Gotovo kada".
 - Commit, push i merge rade se samo kada korisnik to kaže. Poruka commit-a je na engleskom i počinje brojem zadatka, npr. `3.3a: CreateAndHold, SetStatus and FinishUnflown`, i ne pominje AI alat.
+- Svaki zadatak ima tačno jedan commit u glavnoj grani, sa kodom i oznakom `[x]` zajedno. Posebnog commit-a za oznaku nema.
 - Od cjeline 5 nadalje, `invarijante.ps1` se pokreće poslije svake veće izmjene i mora ispisati 0 kršenja.
 - Ako se tokom rada promijeni odluka iz `prd.md`, `db.md` ili `tech.md`, mijenja se i dokument.
 
@@ -39,7 +40,7 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 - Svaki test nosi oznaku svog zadatka (`[Trait("Zadatak", "...")]`), pa filter pokreće tačno provjere tog zadatka. Ako filter ne nađe nijedan test, provjera nije napravljena.
 - Instalacija briše sve podatke na klasteru, pa provjeru sa klasterom ne pokretati dok agent radi na zadatku koji koristi klaster (`/sledeci` pokazuje da li je klaster zauzet).
 - **Nezavisna provjera:** `/provjeri <broj>` pokreće novog agenta, koji ne vidi rad prethodnog. On za svaku stavku iz „Provjera" traži test, pokreće testove i skripte, pregleda izmjene prema pravilima iz CLAUDE.md i daje ocjenu PROŠAO, NIJE PROŠAO ili NEPOTPUN. Ništa ne mijenja i ne pravi commit.
-- Kada je sve u redu: commit, ako ga želiš, pa `/zadatak oznaci <broj>`.
+- Kada je sve u redu: `/zadatak oznaci <broj>`, pa jedan commit sa kodom i oznakom zajedno.
 
 ## Kako se delegira
 
@@ -48,7 +49,7 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 - **Više agenata paralelno:**
   - Za svakog agenta napraviti worktree na grani `zadatak/<broj>`, npr. `git worktree add ../dd-2.1 -b zadatak/2.1`, pa u tom folderu pokrenuti `/zadatak 2.1`.
   - Paralelno idu samo zadaci koji ne zavise jedan od drugog i ne mijenjaju iste datoteke.
-  - Kada provjeriš zadatak u worktree-ju, kažeš agentu da napravi commit na grani. U glavnom folderu zatim `git merge zadatak/2.1`, pa `/zadatak oznaci 2.1`. Grane se spajaju jedna po jedna.
+  - Kada provjeriš zadatak u worktree-ju, kažeš agentu da napravi commit na grani. U glavnom folderu zatim `git merge --squash zadatak/2.1`, pa `/zadatak oznaci 2.1`, pa jedan commit sa kodom i oznakom. Zbog `--squash` commit-i sa grane ne ulaze u glavnu granu. Oznaka se ne stavlja na grani, jer bi susjedni redovi tabele kod paralelnih grana dali konflikt. Grane se spajaju jedna po jedna, a brišu sa `git branch -D`, jer ih git poslije `--squash` ne vidi kao spojene.
 - **Provjera:** `/provjeri <broj>`, u istom folderu u kojem je zadatak rađen, prije `/zadatak oznaci`.
 - Sve tri komande su u [.claude/commands/](../../.claude/commands/).
 - **Klaster** je zajednički i za sve worktree-je. Zadatke sa „da" ili „dio" u koloni „Klaster" štiti zaključavanje iz [CLAUDE.md](../../CLAUDE.md), pa mogu čekati jedan na drugog. `.env` nije u git-u; za instalaciju iz worktree-ja treba ga kopirati u taj folder.
@@ -62,10 +63,10 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 | 1.1 | Git | — | ne | [x] |
 | 1.2 | Klaster sa 5 čvorova | — | da | [x] |
 | 1.3 | Rješenje i projekti | 1.1 | ne | [x] |
-| 1.4 | Infrastructure | 1.3, 1.7 | da | [ ] |
+| 1.4 | Infrastructure | 1.3, 1.7 | da | [x] |
 | 1.5 | AirspaceService kao proba | 1.2, 1.4 | da | [ ] |
 | 1.6 | Client kao proba | 1.5 | da | [ ] |
-| 1.7 | deploy.ps1 | 1.2, 1.3 | da | [ ] |
+| 1.7 | deploy.ps1 | 1.2, 1.3 | da | [x] |
 | 1.8 | Prvi integracioni test | 1.6, 1.7 | da | [ ] |
 | 1.9 | Mjerenje memorije | 1.7 | da | [ ] |
 | 2.1 | Svijet i sektori | 1.3 | ne | [ ] |

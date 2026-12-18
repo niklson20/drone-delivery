@@ -23,27 +23,95 @@
 
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="DeliveryOrchestratorPkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="TakeoffWindowPercent" Value="[TakeoffWindowPercent]" />
+            <Parameter Name="SagaTickMs" Value="[SagaTickMs]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+            <Parameter Name="TestMode" Value="[TestMode]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="OrderServicePkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="DroneServicePkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="TakeoffWindowPercent" Value="[TakeoffWindowPercent]" />
+            <Parameter Name="DroneTickMs" Value="[DroneTickMs]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="AirspaceServicePkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="DefaultClosureSlots" Value="[DefaultClosureSlots]" />
+            <Parameter Name="OutboxTickMs" Value="[OutboxTickMs]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+            <Parameter Name="TestMode" Value="[TestMode]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="ClientPkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+            <Parameter Name="TestMode" Value="[TestMode]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
   <ServiceManifestImport>
     <ServiceManifestRef ServiceManifestName="AssistantServicePkg" ServiceManifestVersion="1.0.0" />
-    <ConfigOverrides />
+    <ConfigOverrides>
+      <ConfigOverride Name="Config">
+        <Settings>
+          <Section Name="App">
+            <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+            <Parameter Name="AssistantMaxCalls" Value="[AssistantMaxCalls]" />
+            <Parameter Name="AssistantDeadlineSeconds" Value="[AssistantDeadlineSeconds]" />
+            <Parameter Name="LlmBaseUrl" Value="[LlmBaseUrl]" />
+            <Parameter Name="LlmModel" Value="[LlmModel]" />
+            <Parameter Name="TestMode" Value="[TestMode]" />
+          </Section>
+        </Settings>
+      </ConfigOverride>
+    </ConfigOverrides>
   </ServiceManifestImport>
 
   <!-- Particije, replike i instance iz tech.md 2.2. SharedProcess: jedan proces servisa po čvoru (T9). -->

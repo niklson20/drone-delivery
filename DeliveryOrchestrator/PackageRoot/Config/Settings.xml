@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Settings xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.microsoft.com/2011/01/fabric">
+  <!-- Parametri iz tech.md 9 koje servis koristi. Vrijednosti puni ApplicationManifest.xml (ConfigOverrides). -->
+  <Section Name="App">
+    <Parameter Name="SlotSeconds" Value="" />
+    <Parameter Name="TakeoffWindowPercent" Value="" />
+    <Parameter Name="SagaTickMs" Value="" />
+    <Parameter Name="CallTimeoutMs" Value="" />
+    <Parameter Name="TestMode" Value="" />
+  </Section>
 </Settings>

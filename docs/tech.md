@@ -13,7 +13,7 @@ Ovaj dokument opisuje **kako** sistem radi: servise, pozive, vrijeme, oporavak, 
 | LLM | Gemini API, besplatni plan, model `gemini-3.5-flash-lite`; poziv preko `HttpClient`, bez SDK-a (T10) |
 | Skripte | Windows PowerShell 5.1 |
 | Testovi | xUnit; `Tests` bez klastera, `Tests.Integration` nad lokalnim klasterom (T12) |
-| Logovi | `Microsoft.Extensions.Logging` sa JSON izlazom na konzolu i `ConsoleRedirection` (T13) |
+| Logovi | `Microsoft.Extensions.Logging` sa JSON izlazom na konzolu i `ConsoleRedirection` (T13); paket `Microsoft.Extensions.Logging.Console` 8.0.1 u `Infrastructure` |
 | Prevođenje | MSBuild iz Visual Studio-a 2022 za rješenje i paket aplikacije, uvijek sa `/restore /p:RestorePackagesConfig=true`; `dotnet test` za testne projekte |
 | Paket aplikacije | `DroneDelivery.sfproj` dobija cilj `Package` iz NuGet paketa `Microsoft.VisualStudio.Azure.Fabric.MSBuild` 1.7.9, preko `packages.config`, kao u šablonu Visual Studio-a; paket se vraća u `packages/`, koji nije u git-u |
 
