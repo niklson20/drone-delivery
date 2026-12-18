@@ -12,7 +12,7 @@
   - `Sector.Id` i parsiranje daju isti sektor za svih 100 sektora
   - `"10-0"`, `"a-1"`, `"4_3"` i prazan niz se ne parsiraju
   - droneId-jevi zone 0 su `z0-d1`, `z0-d2` i `z0-d3`
-- [ ] **2.2 Slot i sat.** `ISlotClock` i `SystemSlotClock` po tech.md 6.1. `FakeSlotClock` u `Tests` zadaje se tačnim trenutkom.
+- [x] **2.2 Slot i sat.** `ISlotClock` i `SystemSlotClock` po tech.md 6.1. `FakeSlotClock` u `Tests` zadaje se tačnim trenutkom.
   Provjera, za T = 60 s i T = 5 s:
   - trenutak tačno na početku slota je u tom slotu, a milisekundu ranije u prethodnom
   - prozor za polijetanje obuhvata početak slota i milisekundu prije svog kraja, ali ne i sam kraj (15 s, odnosno 1,25 s)
