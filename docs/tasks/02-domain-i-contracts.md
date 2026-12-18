@@ -17,7 +17,7 @@
   - trenutak tačno na početku slota je u tom slotu, a milisekundu ranije u prethodnom
   - prozor za polijetanje obuhvata početak slota i milisekundu prije svog kraja, ali ne i sam kraj (15 s, odnosno 1,25 s)
   - `DateTime` koji nije u UTC-u baca izuzetak
-- [ ] **2.3 Ruta, cijena i let.** `RoutePlanner` i `FlightMath`.
+- [x] **2.3 Ruta, cijena i let.** `RoutePlanner` i `FlightMath`.
   Provjera:
   - za svih 100 odredišta: 4 su odbijena sa BaseSector, a za ostala je d od 1 do 4, ruta kreće iz susjednog sektora baze i završava na odredištu
   - (−1, 0) i (10, 3) su odbijeni sa OutOfGrid
