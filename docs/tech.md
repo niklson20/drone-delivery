@@ -150,7 +150,7 @@ DroneService ima imenovane particije:
 </ServiceManifestImport>
 ```
 
-Svaki parametar iz poglavlja 9 ima podrazumijevanu vrijednost u `<Parameters>` aplikacije. `deploy.ps1` zadaje samo `SlotSeconds`, `TestMode` i `LlmApiKey`.
+Svaki parametar iz poglavlja 9 ima podrazumijevanu vrijednost u `<Parameters>` aplikacije. `deploy.ps1` zadaje samo `SlotSeconds`, `TestMode` i `LlmApiKey`, a uz opcioni `-LlmBaseUrl` i `LlmBaseUrl` (11.1).
 
 **Memorija** (cjelina 1, zadatak 1.9):
 
@@ -716,7 +716,7 @@ Sve skripte su u `skripte/`. Pored osam traženih postoji i `deploy.ps1`.
 
 | Skripta | Kako radi | Predloženo T |
 | --- | --- | --- |
-| deploy.ps1 | uklanja aplikaciju i instalira je čistu; parametri `-SlotSeconds`, `-TestMode` | — |
+| deploy.ps1 | uklanja aplikaciju i instalira je čistu; parametri `-SlotSeconds`, `-TestMode` i opcioni `-LlmBaseUrl` | — |
 | seed.ps1 | POST `/api/admin/seed`, zatim ispis stanja | bilo koje |
 | kompenzacije.ps1 | za k = 1–4 naručuje za (4, 3) sa `X-Fail-Step: k` i poredi stanje prije i poslije | 5 s |
 | dupli-klik.ps1 | 100 paralelnih zahtjeva sa istim ključem; broji različite orderId i naplate | 5 s |
