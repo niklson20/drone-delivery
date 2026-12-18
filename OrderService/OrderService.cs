@@ -12,8 +12,8 @@ namespace OrderService;
 
 /// <summary>
 /// Računi, narudžbe i <c>ledger</c> (db.md 4). Za sada SeedAccount, GetSnapshot i čitanje narudžbi
-/// (zadatak 3.2); CreateAndHold, SetStatus i FinishUnflown dolaze u 3.3a, a Charge, RefundCharge i
-/// StormRefund u 3.3b.
+/// (zadatak 3.2) i CreateAndHold, SetStatus i FinishUnflown (3.3a); Charge, RefundCharge i
+/// StormRefund dolaze u 3.3b.
 /// </summary>
 internal sealed class OrderService : StatefulService, IOrderService, IOrderQueries
 {
@@ -87,12 +87,121 @@ internal sealed class OrderService : StatefulService, IOrderService, IOrderQueri
         return result;
     }
 
-    public Task<CreateAndHoldResult> CreateAndHoldAsync(CreateOrderRequest request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("CreateAndHold dolazi u zadatku 3.3a.");
+    public async Task<CreateAndHoldResult> CreateAndHoldAsync(CreateOrderRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrEmpty(request.OrderId);
+        ArgumentException.ThrowIfNullOrEmpty(request.UserId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.PriceCents);
 
-    public Task<SetStatusResult> SetStatusAsync(string userId, string orderId, OrderStatus status,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("SetStatus dolazi u zadatku 3.3a.");
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+        var ledger = await StateManager.GetOrAddAsync<IReliableDictionary<string, LedgerEntry>>(LedgerDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Prvo red narudžbe, pa red računa, oba sa LockMode.Update (db.md 4).
+        var existing = await orders.TryGetValueAsync(tx, request.OrderId, LockMode.Update, LockTimeout, cancellationToken);
+
+        CreateAndHoldOutcome outcome;
+        if (existing.HasValue)
+        {
+            // Ponovljen ili zakašnjeli poziv: ishod koji odgovara postojećoj narudžbi, bez izmjene.
+            EnsureOwner(existing.Value, request.UserId);
+            outcome = OutcomeOf(existing.Value);
+        }
+        else if (request.ForceReject)
+        {
+            // Testni otkaz koraka 1: odbijena narudžba sa iznosima 0, račun se ne mijenja (tech.md 9).
+            await orders.AddAsync(tx, request.OrderId,
+                NewOrder(request, OrderStatus.Rejected, StopReason.TestFailure, Reasons.MinFailStep, heldCents: 0),
+                LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = CreateAndHoldOutcome.TestFailure;
+        }
+        else
+        {
+            var account = await accounts.TryGetValueAsync(tx, request.UserId, LockMode.Update, LockTimeout, cancellationToken);
+
+            // Korisnik bez računa ima raspoloživo 0 (db.md 4).
+            var available = account.HasValue ? account.Value.BalanceCents - account.Value.HeldCents : 0;
+            if (available < request.PriceCents)
+            {
+                await orders.AddAsync(tx, request.OrderId,
+                    NewOrder(request, OrderStatus.Rejected, StopReason.InsufficientFunds, failedStep: null, heldCents: 0),
+                    LockTimeout, cancellationToken);
+                await tx.CommitAsync();
+                outcome = CreateAndHoldOutcome.NoFunds;
+            }
+            else
+            {
+                var txId = Keys.HoldTxId(request.OrderId);
+                var entry = new LedgerEntry
+                {
+                    TxId = txId,
+                    OrderId = request.OrderId,
+                    UserId = request.UserId,
+                    Type = LedgerType.Hold,
+                    AmountCents = request.PriceCents,
+                    At = _clock.UtcNow,
+                };
+
+                await orders.AddAsync(tx, request.OrderId,
+                    NewOrder(request, OrderStatus.Created, reason: null, failedStep: null, heldCents: request.PriceCents),
+                    LockTimeout, cancellationToken);
+                await accounts.SetAsync(tx, request.UserId,
+                    account.Value with { HeldCents = account.Value.HeldCents + request.PriceCents },
+                    LockTimeout, cancellationToken);
+                await ledger.AddAsync(tx, txId, entry, LockTimeout, cancellationToken);
+                await tx.CommitAsync();
+                outcome = CreateAndHoldOutcome.Held;
+            }
+        }
+
+        _logger.LogInformation("CreateAndHold {OrderId}: {Outcome}, ponovljen: {Repeated}",
+            request.OrderId, outcome, existing.HasValue);
+        return new CreateAndHoldResult { Outcome = outcome };
+    }
+
+    public async Task<SetStatusResult> SetStatusAsync(string userId, string orderId, OrderStatus status,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Mijenja se samo narudžba, pa se zaključava samo njen red (db.md 4).
+        var order = await orders.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+
+        SetStatusOutcome outcome;
+        if (!order.HasValue || order.Value.UserId != userId)
+        {
+            // Tuđa narudžba se ne razlikuje od nepostojeće (db.md 4).
+            outcome = SetStatusOutcome.NotFound;
+        }
+        else if (order.Value.Status == status)
+        {
+            // Ponovljen poziv ništa ne mijenja.
+            outcome = SetStatusOutcome.Ok;
+        }
+        else if (IsSetStatusTransition(order.Value.Status, status))
+        {
+            await orders.SetAsync(tx, orderId, order.Value with { Status = status, UpdatedAt = _clock.UtcNow },
+                LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = SetStatusOutcome.Ok;
+        }
+        else
+        {
+            outcome = SetStatusOutcome.NotAllowed;
+        }
+
+        _logger.LogInformation("SetStatus {OrderId} u {Status}: {Outcome}", orderId, status, outcome);
+        return new SetStatusResult { Outcome = outcome };
+    }
 
     public Task<ChargeResult> ChargeAsync(string userId, string orderId, long departureSlot,
         CancellationToken cancellationToken) =>
@@ -104,8 +213,182 @@ internal sealed class OrderService : StatefulService, IOrderService, IOrderQueri
     public Task<StormRefundResult> StormRefundAsync(string userId, string orderId, CancellationToken cancellationToken) =>
         throw new NotImplementedException("StormRefund dolazi u zadatku 3.3b.");
 
-    public Task<FinishUnflownResult> FinishUnflownAsync(FinishRequest request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("FinishUnflown dolazi u zadatku 3.3a.");
+    public async Task<FinishUnflownResult> FinishUnflownAsync(FinishRequest request, CancellationToken cancellationToken)
+    {
+        ValidateFinishRequest(request);
+
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+        var ledger = await StateManager.GetOrAddAsync<IReliableDictionary<string, LedgerEntry>>(LedgerDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Prvo red narudžbe, pa red računa, oba sa LockMode.Update (db.md 4). Zaključava se i ključ
+        // narudžbe koja još ne postoji, pa zakašnjeli CreateAndHold čeka ovu transakciju.
+        var existing = await orders.TryGetValueAsync(tx, request.OrderId, LockMode.Update, LockTimeout, cancellationToken);
+
+        FinishUnflownOutcome outcome;
+        if (!existing.HasValue)
+        {
+            // Saga je završena prije koraka 1: narudžba se upisuje odmah u konačnom stanju, sa
+            // iznosima 0, da zakašnjeli CreateAndHold vrati AlreadyFinished (db.md 4).
+            var now = _clock.UtcNow;
+            await orders.AddAsync(tx, request.OrderId, new Order
+            {
+                OrderId = request.OrderId,
+                UserId = request.UserId,
+                DestX = request.DestX,
+                DestY = request.DestY,
+                PriceCents = request.PriceCents,
+                Status = request.Status,
+                Reason = request.Reason,
+                FailedStep = request.FailedStep,
+                HeldCents = 0,
+                ChargedCents = 0,
+                RefundedCents = 0,
+                DepartureSlot = null,
+                CreatedAt = now,
+                UpdatedAt = now,
+            }, LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = FinishUnflownOutcome.Ok;
+        }
+        else
+        {
+            var order = existing.Value;
+            EnsureOwner(order, request.UserId);
+
+            if (order.Status == request.Status)
+            {
+                // Ponovljen poziv: isto konačno stanje.
+                outcome = FinishUnflownOutcome.Ok;
+            }
+            else if (order.Status is not (OrderStatus.Created or OrderStatus.Processing)
+                     || !OrderTransitions.IsAllowed(order.Status, request.Status)
+                     || (order.ChargedCents > 0 && order.RefundedCents == 0))
+            {
+                // Narudžba je poletjela ili završena, prelaz nije u prd.md 5.2, ili naplata nije
+                // vraćena, pa novac ne smije tiho nestati (db.md 4).
+                outcome = FinishUnflownOutcome.NotAllowed;
+            }
+            else
+            {
+                var finished = order with
+                {
+                    Status = request.Status,
+                    Reason = request.Reason,
+                    FailedStep = request.FailedStep,
+                    UpdatedAt = _clock.UtcNow,
+                };
+
+                if (order.HeldCents > 0)
+                {
+                    var account = await accounts.TryGetValueAsync(tx, order.UserId, LockMode.Update, LockTimeout,
+                        cancellationToken);
+                    if (!account.HasValue)
+                        throw new InvalidOperationException($"Narudžba {order.OrderId} ima blokadu, a račun ne postoji.");
+
+                    var txId = Keys.ReleaseTxId(order.OrderId);
+                    var entry = new LedgerEntry
+                    {
+                        TxId = txId,
+                        OrderId = order.OrderId,
+                        UserId = order.UserId,
+                        Type = LedgerType.Release,
+                        AmountCents = order.HeldCents,
+                        At = finished.UpdatedAt,
+                    };
+
+                    await accounts.SetAsync(tx, order.UserId,
+                        account.Value with { HeldCents = account.Value.HeldCents - order.HeldCents },
+                        LockTimeout, cancellationToken);
+                    await ledger.AddAsync(tx, txId, entry, LockTimeout, cancellationToken);
+                    finished = finished with { HeldCents = 0 };
+                }
+
+                await orders.SetAsync(tx, order.OrderId, finished, LockTimeout, cancellationToken);
+                await tx.CommitAsync();
+                outcome = FinishUnflownOutcome.Ok;
+            }
+        }
+
+        _logger.LogInformation("FinishUnflown {OrderId} u {Status} ({Reason}): {Outcome}",
+            request.OrderId, request.Status, request.Reason, outcome);
+        return new FinishUnflownResult { Outcome = outcome };
+    }
+
+    /// <summary>
+    /// Zahtjev za FinishUnflown traži stanje odbijena ili otkazana, razlog koji to stanje dozvoljava i
+    /// korak tačno uz TestFailure. Neispravan zahtjev je greška u pozivu (db.md 4).
+    /// </summary>
+    private static void ValidateFinishRequest(FinishRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrEmpty(request.OrderId);
+        ArgumentException.ThrowIfNullOrEmpty(request.UserId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.PriceCents);
+
+        if (request.Status is not (OrderStatus.Rejected or OrderStatus.Cancelled))
+            throw new ArgumentException($"FinishUnflown ne vodi u stanje {request.Status}.", nameof(request));
+
+        if (!Reasons.IsAllowed(request.Reason, request.Status))
+            throw new ArgumentException($"Razlog {request.Reason} ne dozvoljava stanje {request.Status}.", nameof(request));
+
+        // Reasons.Text baca izuzetak za korak bez TestFailure, ili TestFailure bez koraka od 1 do 4.
+        _ = Reasons.Text(request.Reason, request.FailedStep);
+    }
+
+    /// <summary>
+    /// SetStatus upisuje samo prelaze bez razloga i bez promjene iznosa: kreirana → u obradi,
+    /// u obradi → u letu i u letu → isporučena. Odbijenu i otkazanu upisuje FinishUnflown, a vraćenu
+    /// StormRefund (db.md 4).
+    /// </summary>
+    private static bool IsSetStatusTransition(OrderStatus from, OrderStatus to) =>
+        to is (OrderStatus.Processing or OrderStatus.InFlight or OrderStatus.Delivered)
+        && OrderTransitions.IsAllowed(from, to);
+
+    /// <summary>Ishod CreateAndHold koji odgovara postojećoj narudžbi (db.md 4).</summary>
+    private static CreateAndHoldOutcome OutcomeOf(Order order) => order switch
+    {
+        { Status: OrderStatus.Created or OrderStatus.Processing or OrderStatus.InFlight } => CreateAndHoldOutcome.Held,
+        { Status: OrderStatus.Rejected, Reason: StopReason.InsufficientFunds } => CreateAndHoldOutcome.NoFunds,
+        { Status: OrderStatus.Rejected, Reason: StopReason.TestFailure, FailedStep: Reasons.MinFailStep } =>
+            CreateAndHoldOutcome.TestFailure,
+        _ => CreateAndHoldOutcome.AlreadyFinished,
+    };
+
+    /// <summary>
+    /// orderId se izvodi iz userId-ja, pa narudžba drugog korisnika znači grešku u pozivu (db.md 4).
+    /// </summary>
+    private static void EnsureOwner(Order order, string userId)
+    {
+        if (order.UserId != userId)
+            throw new InvalidOperationException($"Narudžba {order.OrderId} ne pripada korisniku iz zahtjeva.");
+    }
+
+    /// <summary>Nova narudžba iz zahtjeva za korak 1, bez naplate i povrata.</summary>
+    private Order NewOrder(CreateOrderRequest request, OrderStatus status, StopReason? reason, int? failedStep,
+        long heldCents)
+    {
+        var now = _clock.UtcNow;
+        return new Order
+        {
+            OrderId = request.OrderId,
+            UserId = request.UserId,
+            DestX = request.DestX,
+            DestY = request.DestY,
+            PriceCents = request.PriceCents,
+            Status = status,
+            Reason = reason,
+            FailedStep = failedStep,
+            HeldCents = heldCents,
+            ChargedCents = 0,
+            RefundedCents = 0,
+            DepartureSlot = null,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
 
     public async Task<OrderServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {

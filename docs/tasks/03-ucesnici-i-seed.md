@@ -29,7 +29,7 @@ Svaki test se pokreće 3 puta zaredom bez ponovne instalacije i mora proći svak
   - poziv preko `IOrderQueries` radi na istom listener-u kao `IOrderService`, čime se potvrđuje pretpostavka iz cjeline 2
 Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
 
-- [ ] **3.3a Narudžba.** CreateAndHold, SetStatus i FinishUnflown, tačno po tabeli u db.md 4.
+- [x] **3.3a Narudžba.** CreateAndHold, SetStatus i FinishUnflown, tačno po tabeli u db.md 4.
   Zavisi od: 3.2 i 2.8c (checker za pravilo 3).
   Provjera (int.):
   - svaka operacija pozvana dva puta ima isti ishod i efekat kao jednom

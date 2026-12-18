@@ -154,7 +154,7 @@ Svaka operacija prvo zaključava red narudžbe u `orders`, pa red računa u `acc
 | --- | --- | --- | --- |
 | SeedAccount | ako nema `seed:{userId}`: račun sa zadatim stanjem i stavka Seed | ništa ne mijenja | Ok |
 | CreateAndHold | ako narudžba ne postoji: sa `ForceReject` upiši odbijenu (TestFailure, korak 1); bez dovoljno raspoloživog odbijenu (InsufficientFunds); inače kreiranu, Hold i Held + C. Odbijena ima iznose 0 | vraća ishod koji odgovara postojećoj narudžbi; ako je ona u drugom konačnom stanju, AlreadyFinished | Held, NoFunds, TestFailure, AlreadyFinished |
-| SetStatus | isti status: ništa; dozvoljen prelaz (`OrderTransitions`): upiši | Ok | Ok, NotAllowed, NotFound |
+| SetStatus | isti status: ništa; prelaz kreirana → u obradi, u obradi → u letu ili u letu → isporučena: upiši; ostali prelazi su NotAllowed, jer odbijenu i otkazanu upisuje FinishUnflown, a vraćenu StormRefund, sa razlogom i iznosima | Ok | Ok, NotAllowed, NotFound |
 | Charge | narudžba u obradi i Held = C: stavka Charge, Balance − C, Held − C, narudžba Held 0, Charged C, DepartureSlot | ako Charge postoji: Charged | Charged, NotProcessing |
 | RefundCharge | narudžba u obradi, Charged = C, Refunded = 0: stavka Refund, Balance + C, Refunded C | ako Refund postoji: Ok | Ok, NotAllowed |
 | FinishUnflown | narudžba ne postoji: upiši je u traženom konačnom stanju, sa iznosima 0. Kreirana ili u obradi, a prelaz u traženo stanje je dozvoljen (`OrderTransitions`): ako je Held > 0, stavka Release i Held − C; zatim konačno stanje i razlog. Odbija se ako je naplata urađena, a povrat nije | isto konačno stanje: Ok | Ok, NotAllowed |
@@ -163,6 +163,9 @@ Svaka operacija prvo zaključava red narudžbe u `orders`, pa red računa u `acc
 - **Zakašnjeli Charge** poslije kompenzacije ne prolazi, jer narudžba više nije u obradi.
 - **Zakašnjeli CreateAndHold.** Ako saga bude otkazana prije koraka 1, FinishUnflown upisuje narudžbu koja još ne postoji, odmah u konačnom stanju. Zakašnjeli CreateAndHold zato nalazi tu narudžbu i vraća AlreadyFinished, umjesto da blokira iznos koji niko neće osloboditi. Ovo je ista ideja kao trag u `releases`.
 - **Redoslijed kompenzacija.** FinishUnflown odbija narudžbu kojoj naplata nije vraćena, pa greška u redoslijedu kompenzacija (db.md 7, tech.md 5.3) ne može tiho izgubiti novac.
+- **Račun koji ne postoji.** CreateAndHold za korisnika bez reda u `accounts` računa raspoloživo kao 0, pa upisuje odbijenu narudžbu (InsufficientFunds) i vraća NoFunds.
+- **Tuđa narudžba.** orderId se izvodi iz userId-ja, pa postojeća narudžba sa drugim UserId znači grešku u pozivu. SetStatus tada vraća NotFound, kao i čitanje (tech.md 3), a CreateAndHold i FinishUnflown bacaju izuzetak, jer nemaju odgovarajući ishod.
+- **Neispravan zahtjev za FinishUnflown** je greška u pozivu, pa se baca izuzetak i ništa se ne upisuje. Zahtjev je neispravan ako traženo stanje nije odbijena ni otkazana, ako razlog ne dozvoljava to stanje (prd.md 5.5), ili ako korak nije zadat tačno uz TestFailure, od 1 do 4.
 
 ## 5. DroneService
 
