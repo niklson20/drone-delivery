@@ -4,7 +4,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 
 | # | Cjelina | Zahtjevi | Gotovo |
 | --- | --- | --- | --- |
-| 1 | [Osnova i klaster](01-osnova-i-klaster.md) | — | [ ] |
+| 1 | [Osnova i klaster](01-osnova-i-klaster.md) | — | [x] |
 | 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [ ] |
 | 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [ ] |
 | 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [ ] |
@@ -68,7 +68,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 1.6 | Client kao proba | 1.5 | da | [x] |
 | 1.7 | deploy.ps1 | 1.2, 1.3 | da | [x] |
 | 1.8 | Prvi integracioni test | 1.6, 1.7 | da | [x] |
-| 1.9 | Mjerenje memorije | 1.7 | da | [ ] |
+| 1.9 | Mjerenje memorije | 1.7 | da | [x] |
 | 2.1 | Svijet i sektori | 1.3 | ne | [ ] |
 | 2.2 | Slot i sat | 1.3 | ne | [ ] |
 | 2.3 | Ruta, cijena i let | 2.1 | ne | [ ] |

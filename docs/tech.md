@@ -156,11 +156,13 @@ Svaki parametar iz poglavlja 9 ima podrazumijevanu vrijednost u `<Parameters>` a
 
 | Mjereno | Vrijednost |
 | --- | --- |
-| Datum | — |
-| Ukupno zauzeto, sa instaliranom aplikacijom | — |
-| Slobodno | — |
-| Procesi `Fabric*` | — |
-| Procesi servisa | — |
+| Datum | 18.12.2026. |
+| Ukupno zauzeto, sa instaliranom aplikacijom | 10,7 GB od 13,9 GB |
+| Slobodno | 3,2 GB |
+| Procesi `Fabric*` | 22 procesa: radni skup 1,7 GB, privatno 4,4 GB, od čega 3,4 GB `FabricApplicationGateway` (5 procesa) |
+| Procesi servisa | 23 procesa: radni skup 4,7 GB, privatno 1,7 GB; stateful servis po čvoru oko 210 MB radnog skupa i 75 MB privatno |
+
+Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 instance i servisima bez pravog koda. Radni skup (`WorkingSet64`) računa zajedničke DLL-ove u svakom procesu, pa je zbir veći od stvarnog; privatno je `PrivateMemorySize64`, odnosno dodijeljena (commit) privatna memorija, koja ne mora biti u RAM-u. Ukupno zauzeto uključuje i ostale programe koji su tada radili na računaru.
 
 ## 3. HTTP API (Client)
 
