@@ -69,7 +69,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 1.7 | deploy.ps1 | 1.2, 1.3 | da | [x] |
 | 1.8 | Prvi integracioni test | 1.6, 1.7 | da | [x] |
 | 1.9 | Mjerenje memorije | 1.7 | da | [x] |
-| 2.1 | Svijet i sektori | 1.3 | ne | [ ] |
+| 2.1 | Svijet i sektori | 1.3 | ne | [x] |
 | 2.2 | Slot i sat | 1.3 | ne | [ ] |
 | 2.3 | Ruta, cijena i let | 2.1 | ne | [ ] |
 | 2.4 | Ključevi | 2.1 | ne | [ ] |

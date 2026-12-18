@@ -93,7 +93,7 @@ Za provjeru: `ForSector("4-3")` je `-535634175959103844`.
 | ključ u `droneOutbox` | `{orderId}\|{Delivered ili Aborted}` | `9f2c…\|Delivered` |
 | ključ u `signals` | `{orderId}\|cancel`, `{orderId}\|storm\|{closureId}`, `{orderId}\|flight\|{Delivered ili Aborted}` | `9f2c…\|cancel` |
 
-Sve ključeve pravi `Domain.Keys`, a servisi ih nikad ne sastavljaju sami.
+Sve ključeve pravi `Domain.Keys`, a servisi ih nikad ne sastavljaju sami. Izuzetak su zoneId i droneId: sastavlja ih `Domain.Zones` (`PartitionName`, `DroneIdsOf`, tech.md 2.1), a `Keys.ZoneId` i `Keys.DroneId` samo pozivaju `Zones`, pa servisi i njih uzimaju iz `Keys`.
 
 **orderId se izvodi, ne generiše.** Svih 100 duplih klikova tako daje isti orderId, istu particiju orkestratora i isti red u `sagas`. Posebna tabela za Idempotency-Key nije potrebna.
 

@@ -6,7 +6,7 @@
 
 ## Zadaci
 
-- [ ] **2.1 Svijet i sektori.** `World`, `Sector` i `Zones` (tech.md 2.1).
+- [x] **2.1 Svijet i sektori.** `World`, `Sector` i `Zones` (tech.md 2.1).
   Provjera:
   - svaka zona ima 25 sektora, a baza svake zone je u toj zoni
   - `Sector.Id` i parsiranje daju isti sektor za svih 100 sektora
