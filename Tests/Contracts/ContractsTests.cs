@@ -58,7 +58,6 @@ public sealed class ContractsTests
             typeof(IDroneService),
             typeof(IAirspaceService), typeof(IAirspaceQueries),
             typeof(IAssistantService),
-            typeof(IProbeService),
         ];
 
         Assert.Equal(expected.Select(t => t.Name).Order(), RemotingInterfaces().Select(t => t.Name).Order());

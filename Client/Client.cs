@@ -8,7 +8,7 @@ namespace Client;
 
 /// <summary>
 /// HTTP ulaz sistema: Kestrel na portu 8080 (endpoint <c>ServiceEndpoint</c> iz ServiceManifest-a).
-/// Za sada ima samo privremene rute <c>/api/probe</c> (zadatak 1.6); pravi API (tech.md 3) dolazi u kasnijim cjelinama.
+/// Za sada nema ruta; API iz tech.md 3 dolazi od zadatka 3.11.
 /// </summary>
 internal sealed class Client : StatelessService
 {

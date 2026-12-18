@@ -72,6 +72,7 @@
         <Settings>
           <Section Name="App">
             <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="TakeoffWindowPercent" Value="[TakeoffWindowPercent]" />
             <Parameter Name="DefaultClosureSlots" Value="[DefaultClosureSlots]" />
             <Parameter Name="OutboxTickMs" Value="[OutboxTickMs]" />
             <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />

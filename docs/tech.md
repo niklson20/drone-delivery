@@ -644,7 +644,7 @@ Parametar aplikacije je vidljiv u Service Fabric Explorer-u, što je prihvatljiv
 | Parametar | Podrazumijevano | Servisi |
 | --- | --- | --- |
 | SlotSeconds | 60 | svi |
-| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService |
+| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService (samo da napravi `SystemSlotClock`; prozor za polijetanje ne koristi) |
 | DefaultClosureSlots | 10 | AirspaceService |
 | SagaTickMs | 200 | DeliveryOrchestrator |
 | DroneTickMs | 200 | DroneService |

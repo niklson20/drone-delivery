@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Fabric;
 using System.Fabric.Query;
+using Domain;
 
 namespace Tests.Integration;
 
@@ -21,6 +22,18 @@ internal static class Cluster
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
 
     public static FabricClient Connect() => new(Endpoint);
+
+    /// <summary>
+    /// T sa kojim se aplikacija instalira za integracione testove: <c>deploy.ps1 -SlotSeconds 5 -TestMode</c>
+    /// (cjelina 3, „Kako se provjerava").
+    /// </summary>
+    public const int SlotSeconds = 5;
+
+    /// <summary>
+    /// Sat sa istim T kao instalirana aplikacija. Testovi koriste samo tekući slot, pa prozor za
+    /// polijetanje nije bitan i uzima se podrazumijevana vrijednost iz tech.md 9.
+    /// </summary>
+    public static ISlotClock SlotClock() => new SystemSlotClock(SlotSeconds, takeoffWindowPercent: 25);
 
     /// <summary>
     /// Ponavlja poziv dok ne uspije, najviše <see cref="RecoveryTimeout"/>. Svaki pokušaj ograničava

@@ -17,7 +17,7 @@ Svaki test se pokreće 3 puta zaredom bez ponovne instalacije i mora proći svak
 
 ## Zadaci
 
-- [ ] **3.1 Uklanjanje probe.** Ukloniti `IProbeService` i rute `/api/probe`. Integracioni test iz 1.8 prepisati tako da upisuje rezervaciju u dalekom budućem slotu, obori primarnu repliku te particije i provjeri rezervaciju u snimku.
+- [x] **3.1 Uklanjanje probe.** Ukloniti `IProbeService` i rute `/api/probe`. AirspaceService implementira `IAirspaceService`: Reserve tačno po db.md 6 i GetSnapshot. Ostale metode bacaju `NotImplementedException` do zadatka u kojem dolaze (3.7, 3.8, 6.4). Integracioni test iz 1.8 prepisati tako da upisuje rezervaciju u dalekom budućem slotu, obori primarnu repliku te particije i provjeri rezervaciju u snimku.
   Provjera: test iz 1.8 prolazi u novom obliku (int.).
 
 ### OrderService
@@ -68,7 +68,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
 
 ### AirspaceService
 
-- [ ] **3.7 Reserve i Release** po db.md 6.
+- [ ] **3.7 Reserve i Release** po db.md 6. Reserve je urađen u 3.1; ovdje se dodaje Release i provjerava oboje.
   Provjera (int.):
   - od 50 istovremenih rezervacija istog para, za različite narudžbe, uspijeva tačno jedna, a ostale vraćaju Taken
   - ponovljen Reserve iste narudžbe i pokušaja vraća Reserved bez izmjene

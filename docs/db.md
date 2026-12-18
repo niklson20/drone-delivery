@@ -266,7 +266,7 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 
 | Operacija | Šta se radi zajedno |
 | --- | --- |
-| Reserve | slot ≤ tekući: SlotStarted, bez upisa. Inače zaključaj red, pa provjeri trag u `releases`: postoji → AlreadyReleased. Red ne postoji → upiši rezervaciju (Reserved). Red ima ClosureId → Closed sa closureId. Ista narudžba i pokušaj → Reserved bez izmjene. Tuđi OrderId → Taken |
+| Reserve | slot ≤ tekući: SlotStarted, bez upisa. Inače zaključaj red, pa provjeri trag u `releases`: postoji → AlreadyReleased. Red ne postoji → upiši rezervaciju (Reserved). Red ima ClosureId → Closed sa closureId. Ista narudžba i pokušaj → Reserved bez izmjene. Drugi OrderId ili drugi pokušaj → Taken |
 | Release | zaključaj red, upiši trag u `releases` ako ga nema. Ako se poklapaju OrderId i Attempt: red sa ClosureId gubi samo rezervaciju, a red bez njega se briše. Uvijek Ok |
 | ConfirmEntry | pročitaj red sa `LockMode.Update` i vrati: Closed ako ima ClosureId, Open ako ga drži ta narudžba, inače NotReserved; ništa ne mijenja |
 | CloseSector | closureId već postoji: Existing sa upisanim intervalom. Inače F = tekući + 1 i ToSlot = F + Slots − 1. Zaključaj redove od F do ToSlot rastućim redom, pa ponovo pročitaj sat; ako je F počeo, odustani od transakcije i ponovi sa novim F, najviše 3 puta. Zatim upiši ClosureId u svaki red koji ga nema (novi red ako ne postoji), `stormOutbox` za svaki red sa rezervacijom, i `closures` |
