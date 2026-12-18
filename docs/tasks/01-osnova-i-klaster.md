@@ -28,7 +28,7 @@
   Provjera: servis je zdrav i ima 12 replika.
 - [ ] **1.6 Client kao proba.** Kestrel na portu 8080, sa `ServiceFabricIntegrationOptions.None`, da adresa nema sufiks. Privremene rute `PUT` i `GET /api/probe/{partitionKey}/{name}` pozivaju `IProbeService`.
   Provjera: `Invoke-RestMethod` vraća upisanu vrijednost, za ključeve iz bar dvije različite particije.
-- [ ] **1.7 deploy.ps1.** Koraci su u tech.md 11.1. Parametri su `-SlotSeconds` (podrazumijevano 60), `-TestMode` (prekidač) i opcioni `-LlmBaseUrl`.
+- [x] **1.7 deploy.ps1.** Koraci su u tech.md 11.1. Parametri su `-SlotSeconds` (podrazumijevano 60), `-TestMode` (prekidač) i opcioni `-LlmBaseUrl`.
   Zadatak dodaje i `<Parameters>` u `ApplicationManifest.xml`: sve parametre iz tech.md 9 i `LlmApiKey`, sa podrazumijevanim vrijednostima, jer bez njih `New-ServiceFabricApplication` ne prima parametre. `ConfigOverrides` dodaje 1.4, a `EnvironmentOverrides` za ključ 8.1. Skripta je samostalna i ne učitava `common.ps1`, jer njega pravi tek 3.12.
   Provjera:
   - Dva uzastopna pokretanja uspijevaju, a podaci iz prvog su nestali.
