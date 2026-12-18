@@ -59,7 +59,7 @@ Svako pravilo je u svojoj klasi u `Domain/Invariants/`, a `InvariantChecker` ih 
   Provjera:
   - snimak isporučene narudžbe za (4, 3) ima iste vrijednosti kao red 6 u db.md 10
   - snimak sa aktivnom sagom ima oznaku „nije konačan", a bez nje je konačan
-- [ ] **2.8b Pravila 1, 2 i 4.** `SlotConflictRule`, `DroneStateRule` i `ClosedSectorRule`.
+- [x] **2.8b Pravila 1, 2 i 4.** `SlotConflictRule`, `DroneStateRule` i `ClosedSectorRule`.
   Zavisi od: 2.8a.
   Provjera:
   - svaki ispravan snimak iz `SnapshotBuilder`-a daje 0 kršenja ovih pravila
