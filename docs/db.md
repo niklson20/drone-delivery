@@ -248,6 +248,8 @@ Slobodan i otvoren par nema red. Redovi iz prošlosti ostaju zbog checker-a. **V
 
 Polja: Slot, ReleasedAt. Trag da je par u tom pokušaju oslobođen.
 
+ReleaseMark ne sadrži narudžbu, pokušaj ni sektor, pa snimak (poglavlje 11) nosi svaki red kao `ReleaseEntry` (Key, Mark): ključ iz `Keys.ReleaseKey` i nepromijenjen ReleaseMark. Zapis je u `Domain`, jer ga koristi i `SystemSnapshot`.
+
 Bez njega je moguć ovaj slijed: stari primarni orkestratora pošalje Reserve koji zakasni, novi primarni kompenzuje i oslobodi slot, a zatim stigne stari Reserve i zauzme ga zauvijek. Zato Release uvijek ostavlja trag, čak i ako rezervacija ne postoji, a Reserve ga provjerava.
 
 ### `closures`: closureId → Closure
@@ -433,7 +435,7 @@ Checker radi nad snimkom podataka koji dobija kao ulaz. Tako se isti kod može p
 
 ### Snimak
 
-`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases`, `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća listu `Violation(Rule, Subject, Details)`: pravilo, narudžbu, dron ili slotKey, i sporne vrijednosti.
+`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća listu `Violation(Rule, Subject, Details)`: pravilo, narudžbu, dron ili slotKey, i sporne vrijednosti.
 
 ### Tačna pravila
 

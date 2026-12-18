@@ -36,6 +36,19 @@ public sealed record ReleaseMark
     [DataMember] public DateTime ReleasedAt { get; init; }
 }
 
+/// <summary>
+/// Red iz <c>releases</c> u snimku (db.md 11): ključ iz <c>Keys.ReleaseKey</c> i nepromijenjen trag,
+/// jer ReleaseMark sam ne sadrži narudžbu, pokušaj ni sektor.
+/// </summary>
+[DataContract]
+public sealed record ReleaseEntry
+{
+    /// <summary><c>{orderId}|{attempt}|{sectorId}</c>.</summary>
+    [DataMember] public required string Key { get; init; }
+
+    [DataMember] public required ReleaseMark Mark { get; init; }
+}
+
 /// <summary><c>closures</c>: closureId → Closure. Oba kraja intervala su uključena.</summary>
 [DataContract]
 public sealed record Closure

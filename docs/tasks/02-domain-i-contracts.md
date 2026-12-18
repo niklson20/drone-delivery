@@ -38,7 +38,7 @@
   - za narudžbu: svi prelazi iz prd.md 5.2 su dozvoljeni, a svi ostali parovi stanja odbijeni
   - za sagu: isto, po tabeli prelaza iz db.md 7
   - svaki StopReason dozvoljava samo konačna stanja iz prd.md 5.5, a tekst za TestFailure sa korakom 3 je „testni otkaz koraka 3"
-- [ ] **2.7 Contracts.** Svi interfejsi, zahtjevi, rezultati, prikazi i enumi ishoda iz tech.md 4, uključujući `ISagaQueries`, `IOrderQueries` i `IAirspaceQueries`. `IProbeService` iz cjeline 1 ostaje do cjeline 3.
+- [x] **2.7 Contracts.** Svi interfejsi, zahtjevi, rezultati, prikazi i enumi ishoda iz tech.md 4, uključujući `ISagaQueries`, `IOrderQueries` i `IAirspaceQueries`. `IProbeService` iz cjeline 1 ostaje do cjeline 3.
   Provjera, test refleksijom nad `Contracts` i `Domain`:
   - svaki tip sa `[DataContract]` je `sealed record`, a svako njegovo javno svojstvo ima `[DataMember]`
   - svaka metoda interfejsa vraća `Task` ili `Task<T>`, ime joj završava sa `Async`, a posljednji parametar je `CancellationToken`

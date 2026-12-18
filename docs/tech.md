@@ -247,9 +247,9 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | | `ConfirmEntryAsync(orderId, sectorId, slot)` | Open, Closed (closureId), NotReserved |
 | | `CloseSectorAsync(CloseSectorRequest)`: ClosureId, SectorId, Slots | Closed ili Existing, uz FromSlot, ToSlot i broj pogođenih narudžbi |
 | | `SetStormOutboxPausedAsync(paused)` | Ok, NotTestMode |
-| | `GetSnapshotAsync()` | slotovi, tragovi oslobađanja, zatvaranja |
+| | `GetSnapshotAsync()` | slotovi, tragovi oslobađanja (`ReleaseEntry`: ključ i ReleaseMark, db.md 6), zatvaranja |
 | `IAirspaceQueries`, isti servis | `GetClosuresAsync(sectorId)` | zatvaranja sektora, od najnovijeg |
-| `IAssistantService`, bez particije | `AskAsync(AskRequest)`: UserId, Text, History | `AskResult`: Available, Text, Proposal?, ToolCalls, LlmCalls |
+| `IAssistantService`, bez particije | `AskAsync(AskRequest)`: UserId, Text, History | `AskResult`: Available, Text, Proposal?, ToolCalls, LlmCalls, UnavailableReason? (8.3; enum u `Contracts`, jer nije ishod sage) |
 
 - **Oblik rezultata.** Svaka metoda koja mijenja stanje vraća `[DataContract] sealed record` sa poljem `Outcome` i podacima koji idu uz ishod, npr. `ReserveResult(ReserveOutcome Outcome, string? ClosureId)`. Record je u `Contracts`, a enum ishoda u `Domain`, jer po njemu odlučuje `SagaDecider` (5.5).
 - **Imena enuma ishoda** su `{Metoda}Outcome`, npr. `CreateAndHoldOutcome` i `TakeOffOutcome`. `SeedOutcome` dijele `SeedAccountAsync` i `SeedAsync`, a `NotifyOutcome` dijele `NotifyStormAsync` i `NotifyFlightAsync`. `ReleaseAsync` ima `DroneReleaseOutcome` u DroneService-u i `SlotReleaseOutcome` u AirspaceService-u, a `RefundChargeAsync` i `StormRefundAsync` imaju svaki svoj enum.
@@ -615,7 +615,7 @@ Rezultati alata, kao JSON koji ide modelu:
 - Ključ za potvrdu pravi pregledač kada prikaže dugme. Ponovljen klik šalje isti ključ, a dugme je onemogućeno dok odgovor ne stigne.
 - Odgovor 202 prikazuje „Otkazivanje je prihvaćeno". 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
 
-**API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (NoKey, Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400.
+**API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (NoKey, Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400.
 
 ### 8.4 Istorija razgovora
 

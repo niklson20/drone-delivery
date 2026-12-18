@@ -94,6 +94,11 @@ public sealed class RecordsTests
             ClosureId = ClosureId,
         },
         new ReleaseMark { Slot = 29957043, ReleasedAt = UpdatedAt },
+        new ReleaseEntry
+        {
+            Key = Keys.ReleaseKey(OrderId, 3, "4-3"),
+            Mark = new ReleaseMark { Slot = 29957043, ReleasedAt = UpdatedAt },
+        },
         new Closure { ClosureId = ClosureId, SectorId = "4-3", FromSlot = 29957043, ToSlot = 29957052, CreatedAt = CreatedAt },
         Notice,
         new ReservedPair { SectorId = "4-3", Slot = 29957043, State = PairState.Released },
