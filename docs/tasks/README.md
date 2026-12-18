@@ -25,7 +25,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 
 ## Kako se provjerava urađen zadatak
 
-Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim komandama za taj zadatak. Opšti oblik:
+Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje treba potvrditi (CLAUDE.md). Tačne komande za provjeru zadatka agent daje kada ih korisnik traži. Opšti oblik:
 
 | Vrsta provjere | Komanda | Uspjeh |
 | --- | --- | --- |

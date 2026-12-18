@@ -23,7 +23,12 @@ Zadatak se pokreće komandom `/zadatak <broj>`, nezavisno provjerava sa `/provje
 - **Commit, push, merge i brisanje grana rade se samo kada korisnik to izričito kaže**, za taj slučaj. Završen zadatak ili prošla provjera nisu dozvola. Poruka commit-a je na engleskom i počinje brojem zadatka, npr. `3.3a: CreateAndHold, SetStatus and FinishUnflown`. Ni commit-i ni ostali sadržaj projekta ne pominju AI alat (bez `Co-Authored-By` i sličnih redova).
 - Agent ne označava zadatak sa `[x]` kada ga završi. Zadatak označava `/zadatak oznaci <broj>`, tek kada korisnik potvrdi da je provjera prošla i kod u redu (docs/tasks/README.md).
 - Ako provjera ne prođe, u izvještaju se navodi šta ne radi i ispis greške.
-- Svaki izvještaj o zadatku završava odjeljkom „Kako da provjeriš": tačne komande, šta treba da ispišu, i šta se provjerava ručno.
+- **Izvještaj o zadatku** (poslije `/zadatak` i `/provjeri`) sadrži samo ono što nije u redu. Provjera se i dalje radi potpuno; skraćuje se samo izvještaj.
+  - Kada je sve u redu, izvještaj je jedan red (npr. „Zadatak 1.8: urađeno, provjera prošla, nema problema.") i red sa sljedećim korakom.
+  - „Nije u redu": šta ne radi, sa ispisom greške.
+  - „Treba da potvrdiš": sve što traži odluku korisnika, numerisano 1, 2, 3…, svaka stavka sa prijedlogom. Korisnik odgovara po brojevima ili sa „slažem se sa svim", što znači da se urade svi prijedlozi.
+  - „Treba da uradiš": ručne provjere koje samo korisnik može uraditi (npr. forma u pregledaču), sa koracima. Numeracija se nastavlja iz prethodnog dijela, da svaki broj bude jedinstven.
+  - Komande za samostalnu provjeru („Kako da provjeriš") agent daje tek kada ih korisnik traži.
 - Mijenjati samo ono što zadatak traži. Uočen problem van zadatka se prijavljuje, a ne popravlja usput.
 
 ## Prevođenje i testovi
