@@ -27,7 +27,7 @@ public sealed record Violation
 {
     public ViolationRule Rule { get; init; }
 
-    /// <summary>orderId, droneId ili slotKey na koji se kršenje odnosi.</summary>
+    /// <summary>orderId, droneId ili slotKey na koji se kršenje odnosi; za stanje računa userId (pravilo Money).</summary>
     public required string Subject { get; init; }
 
     /// <summary>Sporne vrijednosti, kao tekst za ispis.</summary>

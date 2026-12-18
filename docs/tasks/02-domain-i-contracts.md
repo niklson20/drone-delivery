@@ -64,7 +64,7 @@ Svako pravilo je u svojoj klasi u `Domain/Invariants/`, a `InvariantChecker` ih 
   Provjera:
   - svaki ispravan snimak iz `SnapshotBuilder`-a daje 0 kršenja ovih pravila
   - za svaki uslov ovih pravila iz tabele „Tačna pravila" postoji pokvaren snimak, koji prijavljuje upravo to pravilo, sa narudžbom, dronom ili slotKey u Subject (P7)
-- [ ] **2.8c Pravilo 3 i dodatna pravila.** `MoneyRule`, `DanglingSlotRule` i `DroneOfFinishedSagaRule`.
+- [x] **2.8c Pravilo 3 i dodatna pravila.** `MoneyRule`, `DanglingSlotRule` i `DroneOfFinishedSagaRule`.
   Zavisi od: 2.8a.
   Provjera: isto kao u 2.8b, za ova tri pravila. Posebno: snimak u kojem postoje i Refund i StormRefund za istu narudžbu, i snimak sa računom čiji se Balance ne slaže sa `ledger`.
 

@@ -5,7 +5,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 | # | Cjelina | Zahtjevi | Gotovo |
 | --- | --- | --- | --- |
 | 1 | [Osnova i klaster](01-osnova-i-klaster.md) | — | [x] |
-| 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [ ] |
+| 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [x] |
 | 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [ ] |
 | 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [ ] |
 | 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [ ] |
@@ -78,7 +78,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 2.7 | Contracts | 2.5 | ne | [x] |
 | 2.8a | Snimak i builder | 2.3, 2.4, 2.5 | ne | [x] |
 | 2.8b | Pravila 1, 2 i 4 | 2.8a | ne | [x] |
-| 2.8c | Pravilo 3 i dodatna pravila | 2.8a | ne | [ ] |
+| 2.8c | Pravilo 3 i dodatna pravila | 2.8a | ne | [x] |
 | 3.1 | Uklanjanje probe | 1.8, 2.7 | da | [ ] |
 | 3.2 | Računi, seed i čitanje | 3.1 | da | [ ] |
 | 3.3a | Narudžba | 3.2, 2.8c | da | [ ] |

@@ -435,7 +435,7 @@ Checker radi nad snimkom podataka koji dobija kao ulaz. Tako se isti kod može p
 
 ### Snimak
 
-`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća `InvariantCheckResult`: oznaku `IsFinal` (broj aktivnih saga u snimku je 0) i niz `Violation(Rule, Subject, Details)`, sa pravilom, narudžbom, dronom ili slotKey-jem, i spornim vrijednostima.
+`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća `InvariantCheckResult`: oznaku `IsFinal` (broj aktivnih saga u snimku je 0) i niz `Violation(Rule, Subject, Details)`, sa pravilom, narudžbom, dronom ili slotKey-jem, i spornim vrijednostima. Kršenje stanja računa u pravilu Money ne pripada jednoj narudžbi, pa nosi userId.
 
 Svako pravilo je klasa u `Domain/Invariants/` koja implementira `IInvariantRule`. Checker ih pronalazi sam, po tom interfejsu, i poziva redom iz enuma `ViolationRule`. Zato novo pravilo ne mijenja `InvariantChecker`. Dvije klase za isto pravilo su greška i checker tada baca izuzetak.
 
