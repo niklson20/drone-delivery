@@ -134,3 +134,23 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 | 8.11 | Mjerenje eval-a | 8.10 | da | [ ] |
 
 Zadaci na kojima čeka najviše drugih: 1.3, 2.5, 3.1, 4.3 i 5.6. Kada je jedan od njih gotov, obično se otvara više zadataka odjednom.
+
+## Redoslijed
+
+Jedan redoslijed koji poštuje sve zavisnosti iz tabele iznad. Obavezne su samo zavisnosti, pa nije jedini mogući.
+
+| Cjelina | Redoslijed |
+| --- | --- |
+| 1 | 1.1 → 1.2 → 1.3 → 1.7 → 1.4 → 1.5 → 1.6 → 1.8 → 1.9 |
+| 2 | 2.1 → 2.2 → 2.3 → 2.4 → 2.5 → 2.6 → 2.7 → 2.8a → 2.8b → 2.8c |
+| 3 | 3.1 → 3.2 → 3.3a → 3.3b → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 |
+| 4 | 4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → 4.7 |
+| 5 | 5.1 → 5.3 → 5.4 → 5.2 → 5.5 → 5.6 → 5.7 → 5.8 |
+| 6 | 6.1 → 6.2 → 6.3 → 6.4 → 6.5 → 6.6 → 6.7 → 6.9 → 6.8 |
+| 7 | 7.1 → 7.2 → 7.3 → 7.4 → 7.5 |
+| 8 | 8.1 → 8.2 → 8.3 → 8.4 → 8.5 → 8.6 → 8.7 → 8.8 → 8.9 → 8.10 → 8.11 |
+
+- Nijedan zadatak ne zavisi od kasnije cjeline, pa se cjeline rade redom 1 → 8. Od numeracije odstupaju samo 1.7 prije 1.4, 5.2 poslije 5.3 i 5.4, i 6.8 poslije 6.9.
+- Cjelina 2 ne traži klaster i zavisi samo od 1.3, pa ide paralelno sa 1.6, 1.8 i 1.9. Tako 3.1, koji čeka i 1.8 i 2.7, ne čeka dugo.
+- Ranije se mogu raditi i 8.1 (zavisi samo od 1.7), 8.7 (radi korisnik, bez zavisnosti) i zadaci bez klastera čije su zavisnosti gotove: 4.1, 4.2, 5.1, 6.2, 8.2, 8.3 i 8.4.
+- Šta je u datom trenutku spremno za rad pokazuje `/sledeci`.
