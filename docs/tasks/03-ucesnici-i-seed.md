@@ -41,7 +41,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   - FinishUnflown prije CreateAndHold, pa zakašnjeli CreateAndHold: AlreadyFinished, i Held računa se ne mijenja
   - GetOrder sa drugim korisnikom vraća null
   - poslije svakog scenarija checker nad snimkom OrderService-a ne prijavljuje kršenje pravila 3
-- [ ] **3.3b Novac.** Charge, RefundCharge i StormRefund, tačno po tabeli u db.md 4.
+- [x] **3.3b Novac.** Charge, RefundCharge i StormRefund, tačno po tabeli u db.md 4.
   Zavisi od: 3.3a.
   Provjera (int.):
   - svaka operacija pozvana dva puta ima isti ishod i efekat kao jednom

@@ -39,7 +39,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 
 - Svaki test nosi oznaku svog zadatka (`[Trait("Zadatak", "...")]`), pa filter pokreće tačno provjere tog zadatka. Ako filter ne nađe nijedan test, provjera nije napravljena.
 - Instalacija briše sve podatke na klasteru, pa provjeru sa klasterom ne pokretati dok agent radi na zadatku koji koristi klaster (`/sledeci` pokazuje da li je klaster zauzet).
-- **Nezavisna provjera:** `/provjeri <broj>` pokreće novog agenta, koji ne vidi rad prethodnog. On za svaku stavku iz „Provjera" traži test, pokreće testove i skripte, pregleda izmjene prema pravilima iz CLAUDE.md i daje ocjenu PROŠAO, NIJE PROŠAO ili NEPOTPUN. Ništa ne mijenja i ne pravi commit.
+- **Nezavisna provjera:** `/provjeri <broj>` radi u novom chatu ili, ako chat već ima kontekst, u agentu koji ne vidi rad na zadatku. Kontrolor za svaku stavku iz „Provjera" traži test, pokreće testove i skripte, pregleda izmjene prema pravilima iz CLAUDE.md i daje ocjenu PROŠAO, NIJE PROŠAO ili NEPOTPUN. Ništa ne mijenja i ne pravi commit.
 - Kada je sve u redu: `/zadatak oznaci <broj>`, pa jedan commit sa kodom i oznakom zajedno.
 
 ## Kako se delegira
@@ -82,7 +82,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.1 | Uklanjanje probe | 1.8, 2.7 | da | [x] |
 | 3.2 | Računi, seed i čitanje | 3.1 | da | [x] |
 | 3.3a | Narudžba | 3.2, 2.8c | da | [x] |
-| 3.3b | Novac | 3.3a | da | [ ] |
+| 3.3b | Novac | 3.3a | da | [x] |
 | 3.4 | Istovremene naplate | 3.3b | da | [ ] |
 | 3.5 | Imenovane particije i seed | 3.1 | da | [ ] |
 | 3.6 | Dodjela i oslobađanje | 3.5 | da | [ ] |

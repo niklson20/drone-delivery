@@ -158,13 +158,14 @@ Svaka operacija prvo zaključava red narudžbe u `orders`, pa red računa u `acc
 | Charge | narudžba u obradi i Held = C: stavka Charge, Balance − C, Held − C, narudžba Held 0, Charged C, DepartureSlot | ako Charge postoji: Charged | Charged, NotProcessing |
 | RefundCharge | narudžba u obradi, Charged = C, Refunded = 0: stavka Refund, Balance + C, Refunded C | ako Refund postoji: Ok | Ok, NotAllowed |
 | FinishUnflown | narudžba ne postoji: upiši je u traženom konačnom stanju, sa iznosima 0. Kreirana ili u obradi, a prelaz u traženo stanje je dozvoljen (`OrderTransitions`): ako je Held > 0, stavka Release i Held − C; zatim konačno stanje i razlog. Odbija se ako je naplata urađena, a povrat nije | isto konačno stanje: Ok | Ok, NotAllowed |
-| StormRefund | narudžba u letu i Charged = C: stavka StormRefund, Balance + C, Refunded C, stanje vraćena, razlog Storm | već vraćena: Ok | Ok, NotAllowed |
+| StormRefund | narudžba u letu, Charged = C, Refunded = 0: stavka StormRefund, Balance + C, Refunded C, stanje vraćena, razlog Storm | već vraćena: Ok | Ok, NotAllowed |
 
 - **Zakašnjeli Charge** poslije kompenzacije ne prolazi, jer narudžba više nije u obradi.
 - **Zakašnjeli CreateAndHold.** Ako saga bude otkazana prije koraka 1, FinishUnflown upisuje narudžbu koja još ne postoji, odmah u konačnom stanju. Zakašnjeli CreateAndHold zato nalazi tu narudžbu i vraća AlreadyFinished, umjesto da blokira iznos koji niko neće osloboditi. Ovo je ista ideja kao trag u `releases`.
 - **Redoslijed kompenzacija.** FinishUnflown odbija narudžbu kojoj naplata nije vraćena, pa greška u redoslijedu kompenzacija (db.md 7, tech.md 5.3) ne može tiho izgubiti novac.
+- **Dvostruki povrat.** SetStatus ne provjerava iznose, pa narudžba može biti u letu i poslije RefundCharge. StormRefund je tada odbija, da ne postoje i Refund i StormRefund (pravilo 3, poglavlje 11). Za ovaj slučaj nema integracionog testa: narudžba u letu sa povratom ostaje trajno van tabele iz prd.md 7, pa bi checker do nove instalacije prijavljivao kršenje u svim testovima. Uslov se provjerava pregledom koda.
 - **Račun koji ne postoji.** CreateAndHold za korisnika bez reda u `accounts` računa raspoloživo kao 0, pa upisuje odbijenu narudžbu (InsufficientFunds) i vraća NoFunds.
-- **Tuđa narudžba.** orderId se izvodi iz userId-ja, pa postojeća narudžba sa drugim UserId znači grešku u pozivu. SetStatus tada vraća NotFound, kao i čitanje (tech.md 3), a CreateAndHold i FinishUnflown bacaju izuzetak, jer nemaju odgovarajući ishod.
+- **Tuđa narudžba.** orderId se izvodi iz userId-ja, pa postojeća narudžba sa drugim UserId znači grešku u pozivu. SetStatus tada vraća NotFound, kao i čitanje (tech.md 3), a CreateAndHold, Charge, RefundCharge, StormRefund i FinishUnflown bacaju izuzetak, jer nemaju odgovarajući ishod. Za narudžbu koja ne postoji Charge vraća NotProcessing, a RefundCharge i StormRefund NotAllowed, jer uslov iz tabele nije ispunjen.
 - **Neispravan zahtjev za FinishUnflown** je greška u pozivu, pa se baca izuzetak i ništa se ne upisuje. Zahtjev je neispravan ako traženo stanje nije odbijena ni otkazana, ako razlog ne dozvoljava to stanje (prd.md 5.5), ili ako korak nije zadat tačno uz TestFailure, od 1 do 4.
 
 ## 5. DroneService

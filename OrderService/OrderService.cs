@@ -11,9 +11,9 @@ using Microsoft.ServiceFabric.Services.Runtime;
 namespace OrderService;
 
 /// <summary>
-/// Računi, narudžbe i <c>ledger</c> (db.md 4). Za sada SeedAccount, GetSnapshot i čitanje narudžbi
-/// (zadatak 3.2) i CreateAndHold, SetStatus i FinishUnflown (3.3a); Charge, RefundCharge i
-/// StormRefund dolaze u 3.3b.
+/// Računi, narudžbe i <c>ledger</c> (db.md 4): SeedAccount, GetSnapshot i čitanje narudžbi
+/// (zadatak 3.2), CreateAndHold, SetStatus i FinishUnflown (3.3a) i Charge, RefundCharge i
+/// StormRefund (3.3b).
 /// </summary>
 internal sealed class OrderService : StatefulService, IOrderService, IOrderQueries
 {
@@ -203,15 +203,203 @@ internal sealed class OrderService : StatefulService, IOrderService, IOrderQueri
         return new SetStatusResult { Outcome = outcome };
     }
 
-    public Task<ChargeResult> ChargeAsync(string userId, string orderId, long departureSlot,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Charge dolazi u zadatku 3.3b.");
+    public async Task<ChargeResult> ChargeAsync(string userId, string orderId, long departureSlot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
 
-    public Task<RefundChargeResult> RefundChargeAsync(string userId, string orderId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("RefundCharge dolazi u zadatku 3.3b.");
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+        var ledger = await StateManager.GetOrAddAsync<IReliableDictionary<string, LedgerEntry>>(LedgerDictionary);
+        var txId = Keys.ChargeTxId(orderId);
 
-    public Task<StormRefundResult> StormRefundAsync(string userId, string orderId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("StormRefund dolazi u zadatku 3.3b.");
+        using var tx = StateManager.CreateTransaction();
+
+        // Prvo red narudžbe, pa red računa, oba sa LockMode.Update (db.md 4). Zaključan red narudžbe
+        // čini da istovremene naplate iste narudžbe idu jedna za drugom.
+        var order = await orders.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+        if (order.HasValue)
+            EnsureOwner(order.Value, userId);
+
+        ChargeOutcome outcome;
+        var repeated = order.HasValue && (await ledger.TryGetValueAsync(tx, txId, LockTimeout, cancellationToken)).HasValue;
+        if (repeated)
+        {
+            // Stavka Charge već postoji: raniji ishod, bez druge naplate (db.md 4).
+            outcome = ChargeOutcome.Charged;
+        }
+        else if (!order.HasValue
+                 || order.Value.Status != OrderStatus.Processing
+                 || order.Value.HeldCents != order.Value.PriceCents)
+        {
+            // Zakašnjeli Charge poslije kompenzacije ne prolazi, jer narudžba više nije u obradi.
+            outcome = ChargeOutcome.NotProcessing;
+        }
+        else
+        {
+            var price = order.Value.PriceCents;
+            var account = await LockAccountAsync(accounts, tx, order.Value, cancellationToken);
+            var now = _clock.UtcNow;
+
+            await accounts.SetAsync(tx, userId, account with
+            {
+                BalanceCents = account.BalanceCents - price,
+                HeldCents = account.HeldCents - price,
+            }, LockTimeout, cancellationToken);
+            await orders.SetAsync(tx, orderId, order.Value with
+            {
+                HeldCents = 0,
+                ChargedCents = price,
+                DepartureSlot = departureSlot,
+                UpdatedAt = now,
+            }, LockTimeout, cancellationToken);
+            await ledger.AddAsync(tx, txId, NewEntry(txId, order.Value, LedgerType.Charge, now),
+                LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = ChargeOutcome.Charged;
+        }
+
+        _logger.LogInformation("Charge {OrderId} za slot {DepartureSlot}: {Outcome}, ponovljen: {Repeated}",
+            orderId, departureSlot, outcome, repeated);
+        return new ChargeResult { Outcome = outcome };
+    }
+
+    public async Task<RefundChargeResult> RefundChargeAsync(string userId, string orderId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+        var ledger = await StateManager.GetOrAddAsync<IReliableDictionary<string, LedgerEntry>>(LedgerDictionary);
+        var txId = Keys.RefundTxId(orderId);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Prvo red narudžbe, pa red računa, oba sa LockMode.Update (db.md 4).
+        var order = await orders.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+        if (order.HasValue)
+            EnsureOwner(order.Value, userId);
+
+        RefundChargeOutcome outcome;
+        var repeated = order.HasValue && (await ledger.TryGetValueAsync(tx, txId, LockTimeout, cancellationToken)).HasValue;
+        if (repeated)
+        {
+            // Stavka Refund već postoji, i kada je narudžba u međuvremenu završena (db.md 4).
+            outcome = RefundChargeOutcome.Ok;
+        }
+        else if (!order.HasValue
+                 || order.Value.Status != OrderStatus.Processing
+                 || order.Value.ChargedCents != order.Value.PriceCents
+                 || order.Value.RefundedCents != 0)
+        {
+            outcome = RefundChargeOutcome.NotAllowed;
+        }
+        else
+        {
+            var price = order.Value.PriceCents;
+            var account = await LockAccountAsync(accounts, tx, order.Value, cancellationToken);
+            var now = _clock.UtcNow;
+
+            // Povrat ne mijenja stanje narudžbe; konačno stanje upisuje FinishUnflown (db.md 4).
+            await accounts.SetAsync(tx, userId, account with { BalanceCents = account.BalanceCents + price },
+                LockTimeout, cancellationToken);
+            await orders.SetAsync(tx, orderId, order.Value with { RefundedCents = price, UpdatedAt = now },
+                LockTimeout, cancellationToken);
+            await ledger.AddAsync(tx, txId, NewEntry(txId, order.Value, LedgerType.Refund, now),
+                LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = RefundChargeOutcome.Ok;
+        }
+
+        _logger.LogInformation("RefundCharge {OrderId}: {Outcome}, ponovljen: {Repeated}", orderId, outcome, repeated);
+        return new RefundChargeResult { Outcome = outcome };
+    }
+
+    public async Task<StormRefundResult> StormRefundAsync(string userId, string orderId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+        var orders = await StateManager.GetOrAddAsync<IReliableDictionary<string, Order>>(OrdersDictionary);
+        var ledger = await StateManager.GetOrAddAsync<IReliableDictionary<string, LedgerEntry>>(LedgerDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Prvo red narudžbe, pa red računa, oba sa LockMode.Update (db.md 4).
+        var order = await orders.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+        if (order.HasValue)
+            EnsureOwner(order.Value, userId);
+
+        StormRefundOutcome outcome;
+        var repeated = order.HasValue && order.Value.Status == OrderStatus.Refunded;
+        if (repeated)
+        {
+            // Narudžba je već vraćena (db.md 4).
+            outcome = StormRefundOutcome.Ok;
+        }
+        else if (!order.HasValue
+                 || order.Value.Status != OrderStatus.InFlight
+                 || order.Value.ChargedCents != order.Value.PriceCents
+                 || order.Value.RefundedCents != 0)
+        {
+            // Naplata koja je već vraćena sa RefundCharge ne vraća se još jednom (db.md 4).
+            outcome = StormRefundOutcome.NotAllowed;
+        }
+        else
+        {
+            var price = order.Value.PriceCents;
+            var account = await LockAccountAsync(accounts, tx, order.Value, cancellationToken);
+            var txId = Keys.StormRefundTxId(orderId);
+            var now = _clock.UtcNow;
+
+            await accounts.SetAsync(tx, userId, account with { BalanceCents = account.BalanceCents + price },
+                LockTimeout, cancellationToken);
+            await orders.SetAsync(tx, orderId, order.Value with
+            {
+                Status = OrderStatus.Refunded,
+                Reason = StopReason.Storm,
+                FailedStep = null,
+                RefundedCents = price,
+                UpdatedAt = now,
+            }, LockTimeout, cancellationToken);
+            await ledger.AddAsync(tx, txId, NewEntry(txId, order.Value, LedgerType.StormRefund, now),
+                LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = StormRefundOutcome.Ok;
+        }
+
+        _logger.LogInformation("StormRefund {OrderId}: {Outcome}, ponovljen: {Repeated}", orderId, outcome, repeated);
+        return new StormRefundResult { Outcome = outcome };
+    }
+
+    /// <summary>
+    /// Zaključava red računa vlasnika narudžbe, poslije reda narudžbe (db.md 4). Narudžba sa novcem
+    /// bez računa znači oštećeno stanje.
+    /// </summary>
+    private async Task<Account> LockAccountAsync(IReliableDictionary<string, Account> accounts, ITransaction tx,
+        Order order, CancellationToken cancellationToken)
+    {
+        var account = await accounts.TryGetValueAsync(tx, order.UserId, LockMode.Update, LockTimeout, cancellationToken);
+        return account.HasValue
+            ? account.Value
+            : throw new InvalidOperationException($"Narudžba {order.OrderId} ima novac, a račun ne postoji.");
+    }
+
+    /// <summary>Stavka u <c>ledger</c> za narudžbu, na iznos njene cijene (db.md 4).</summary>
+    private static LedgerEntry NewEntry(string txId, Order order, LedgerType type, DateTime at) => new()
+    {
+        TxId = txId,
+        OrderId = order.OrderId,
+        UserId = order.UserId,
+        Type = type,
+        AmountCents = order.PriceCents,
+        At = at,
+    };
 
     public async Task<FinishUnflownResult> FinishUnflownAsync(FinishRequest request, CancellationToken cancellationToken)
     {
