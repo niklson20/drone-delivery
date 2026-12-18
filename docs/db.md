@@ -339,7 +339,7 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | StormReturning | Done | Abort vrati AlreadyDelivered; ništa se ne vraća | Delivered |
 | Compensating | Done | sve kompenzacije i FinishUnflown su završeni | ostaju iz prelaza u Compensating |
 
-Testni otkaz se ne ponavlja: otkaz koraka 3 ne pokreće novi pokušaj, nego odmah kompenzaciju. DecidedAt se upisuje i pri svakom prelazu u Done ili Compensating sa StopStatus = Rejected.
+Testni otkaz se ne ponavlja: otkaz koraka 3 ne pokreće novi pokušaj, nego odmah kompenzaciju. Testni otkaz koraka 2 primjenjuje se tek poslije SetStatus u obradi, kao i NoDrone, jer prd.md 5.2 nema prelaz iz kreirane u odbijenu narudžbu. DecidedAt se upisuje i pri svakom prelazu u Done ili Compensating sa StopStatus = Rejected.
 
 Charge u ovom toku ne može biti poslovno odbijen, jer je narudžba u obradi i iznos je blokiran. Ako ipak vrati NotProcessing, to je greška u kodu: saga ostaje u Charging, a greška se upisuje u log. Checker tada prijavljuje da rezultat nije konačan, umjesto da greška nestane u kompenzaciji.
 

@@ -74,7 +74,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 2.3 | Ruta, cijena i let | 2.1 | ne | [x] |
 | 2.4 | Ključevi | 2.1 | ne | [x] |
 | 2.5 | Zapisi i enumi | 2.1 | ne | [x] |
-| 2.6 | Prelazi i razlozi | 2.5 | ne | [ ] |
+| 2.6 | Prelazi i razlozi | 2.5 | ne | [x] |
 | 2.7 | Contracts | 2.5 | ne | [ ] |
 | 2.8a | Snimak i builder | 2.3, 2.4, 2.5 | ne | [ ] |
 | 2.8b | Pravila 1, 2 i 4 | 2.8a | ne | [ ] |

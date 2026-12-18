@@ -82,7 +82,7 @@ Zavisnosti idu samo u jednom smjeru:
 | `ISlotClock`, `SystemSlotClock` | tekući slot, početak slota, prozor za polijetanje (6.1) |
 | `Keys`, `PartitionKeyHelper` | svi ključevi iz db.md 3 i heš iz db.md 2 |
 | `OrderTransitions`, `SagaTransitions` | dozvoljeni prelazi iz prd.md 5.2 i db.md 7 |
-| `StopReason`, `Reasons` | kodovi i tekst razloga iz prd.md 5.5, i konačno stanje koje svaki kod dozvoljava |
+| `StopReason`, `Reasons` | kodovi i tekst razloga iz prd.md 5.5, i konačno stanje koje svaki kod dozvoljava; tekst stanja narudžbe iz prd.md 5.1 (dodaje se u zadatku 4.5) |
 | zapisi | svi zapisi iz db.md 4–7 i njihovi enumi |
 | `SystemSnapshot`, `InvariantChecker`, `Violation` | checker iz db.md 11 |
 | enumi ishoda | ishodi svih metoda iz poglavlja 4 (npr. `ReserveOutcome`), jer ih koriste i `SagaDecider` i checker |
