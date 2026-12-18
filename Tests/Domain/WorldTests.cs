@@ -112,6 +112,23 @@ public sealed class WorldTests
         Assert.Equal($"zone-{zone}", Zones.PartitionName(zone));
 
     [Theory]
+    [Trait("Zadatak", "3.5")]
+    [MemberData(nameof(AllZones))]
+    public void ZoneIsReadBackFromPartitionName(int zone) =>
+        Assert.Equal(zone, Zones.OfPartitionName(Zones.PartitionName(zone)));
+
+    [Theory]
+    [Trait("Zadatak", "3.5")]
+    [InlineData("zone-4")]
+    [InlineData("zone--1")]
+    [InlineData("Zone-0")]
+    [InlineData("zone-00")]
+    [InlineData("zone-0 ")]
+    [InlineData("0")]
+    public void UnknownPartitionNameThrows(string partitionName) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Zones.OfPartitionName(partitionName));
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(4)]
     public void UnknownZoneThrows(int zone)

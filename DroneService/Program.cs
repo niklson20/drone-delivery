@@ -18,7 +18,7 @@ internal static class Program
 
         // Ime tipa mora odgovarati ServiceTypeName iz PackageRoot/ServiceManifest.xml.
         ServiceRuntime.RegisterServiceAsync("DroneServiceType",
-            context => new DroneService(context)).GetAwaiter().GetResult();
+            context => new DroneService(context, logger)).GetAwaiter().GetResult();
 
         Thread.Sleep(Timeout.Infinite);
     }

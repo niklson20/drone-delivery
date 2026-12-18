@@ -76,7 +76,7 @@ Zavisnosti idu samo u jednom smjeru:
 | Dio | Sadržaj |
 | --- | --- |
 | `World` | konstante: mreža 10 × 10, zona 5 × 5, baze, 3 drona po bazi, cijena 300 + 30 · d centi, korisnici `user0`–`user10` i početna stanja (user0 100 centi, ostali 10000) |
-| `Sector`, `Zones` | `readonly record struct Sector(int X, int Y)` sa `Id` = `{x}-{y}` i parsiranjem; zona sektora, baza zone, droneId-jevi zone, ime particije `zone-{n}` |
+| `Sector`, `Zones` | `readonly record struct Sector(int X, int Y)` sa `Id` = `{x}-{y}` i parsiranjem; zona sektora, baza zone, droneId-jevi zone, ime particije `zone-{n}` i zona iz imena particije (`OfPartitionName`) |
 | `RoutePlanner` | `Plan(Sector destination)` vraća `RoutePlan` (zona, baza, ruta, d, cijena) ili `RouteError` (OutOfGrid, BaseSector) |
 | `FlightMath` | slot k-tog sektora (s0 + k − 1), posljednji slot leta (s0 + d − 1), FreeAtSlot poslije isporuke (s0 + 2d) i poslije prekida u k-tom sektoru (s0 + 2k), očekivano vrijeme isporuke (početak slota s0 + d) |
 | `ISlotClock`, `SystemSlotClock` | tekući slot, početak slota, prozor za polijetanje (6.1) |
@@ -130,6 +130,8 @@ DroneService ima imenovane particije:
   </NamedPartition>
 </StatefulService>
 ```
+
+Zonu svoje particije DroneService čita iz imena: `((NamedPartitionInformation)Partition.PartitionInfo).Name`, pa `Zones.OfPartitionName`. Pretvaranje je isto kao za `Int64RangePartitionInformation` na Vježbi 1.
 
 **Konfiguracija.** Svaki servis ima `PackageRoot/Config/Settings.xml` sa sekcijom `App` i parametrima iz poglavlja 9 koje koristi. Vrijednosti su prazne. Puni ih `ApplicationManifest.xml` iz parametara aplikacije:
 

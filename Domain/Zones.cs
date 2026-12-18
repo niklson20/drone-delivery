@@ -35,6 +35,22 @@ public static class Zones
     /// <summary>Ime particije DroneService-a, ujedno zoneId: <c>zone-{n}</c> (db.md 2 i 3).</summary>
     public static string PartitionName(int zone) => $"zone-{Check(zone)}";
 
+    /// <summary>
+    /// Broj zone iz imena particije DroneService-a, obrnuto od <see cref="PartitionName"/>.
+    /// Ime koje nije <c>zone-0</c> do <c>zone-3</c> baca izuzetak.
+    /// </summary>
+    public static int OfPartitionName(string partitionName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(partitionName);
+        for (var zone = 0; zone < World.ZoneCount; zone++)
+        {
+            if (string.Equals(PartitionName(zone), partitionName, StringComparison.Ordinal))
+                return zone;
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(partitionName), partitionName, "Nepostojeća particija zone.");
+    }
+
     private static int Check(int zone) =>
         zone is >= 0 and < World.ZoneCount
             ? zone
