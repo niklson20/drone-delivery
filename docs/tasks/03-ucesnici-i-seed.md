@@ -22,7 +22,7 @@ Svaki test se pokreće 3 puta zaredom bez ponovne instalacije i mora proći svak
 
 ### OrderService
 
-- [ ] **3.2 Računi, seed i čitanje.** `SeedAccount`, `GetSnapshot`, i `IOrderQueries` sa `ExpectedDeliveryAt` (tech.md 4).
+- [x] **3.2 Računi, seed i čitanje.** `SeedAccount`, `GetSnapshot`, i `IOrderQueries` sa `ExpectedDeliveryAt` (tech.md 4). Tekst stanja iz prd.md 5.1 se dodaje u `Domain.Reasons`, jer ga `OrderView` nosi (tech.md 2.1).
   Provjera (int.):
   - dva uzastopna seed-a ne mijenjaju stanje računa
   - svaki račun je u particiji koju daje `ForAccount`

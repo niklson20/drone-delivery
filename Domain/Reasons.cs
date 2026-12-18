@@ -1,8 +1,8 @@
 namespace Domain;
 
 /// <summary>
-/// Tekst razloga za korisnika i konačna stanja koja svaki <see cref="StopReason"/> dozvoljava
-/// (prd.md 5.5).
+/// Tekst stanja narudžbe (prd.md 5.1), tekst razloga za korisnika i konačna stanja koja svaki
+/// <see cref="StopReason"/> dozvoljava (prd.md 5.5).
 /// </summary>
 public static class Reasons
 {
@@ -19,6 +19,19 @@ public static class Reasons
         [StopReason.UserCancelled] = [OrderStatus.Cancelled],
         [StopReason.Storm] = [OrderStatus.Cancelled, OrderStatus.Refunded],
         [StopReason.MissedDeparture] = [OrderStatus.Cancelled],
+    };
+
+    /// <summary>Tekst stanja narudžbe za korisnika (prd.md 5.1).</summary>
+    public static string StatusText(OrderStatus status) => status switch
+    {
+        OrderStatus.Created => "kreirana",
+        OrderStatus.Processing => "u obradi",
+        OrderStatus.InFlight => "u letu",
+        OrderStatus.Delivered => "isporučena",
+        OrderStatus.Rejected => "odbijena",
+        OrderStatus.Cancelled => "otkazana",
+        OrderStatus.Refunded => "vraćena",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Nepoznato stanje."),
     };
 
     /// <summary>Konačna stanja koja razlog dozvoljava.</summary>

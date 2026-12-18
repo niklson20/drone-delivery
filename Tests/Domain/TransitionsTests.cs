@@ -125,6 +125,27 @@ public sealed class TransitionsTests
         Assert.Equal(text, Reasons.Text(reason));
     }
 
+    [Theory]
+    [Trait("Zadatak", "3.2")]
+    [InlineData(OrderStatus.Created, "kreirana")]
+    [InlineData(OrderStatus.Processing, "u obradi")]
+    [InlineData(OrderStatus.InFlight, "u letu")]
+    [InlineData(OrderStatus.Delivered, "isporučena")]
+    [InlineData(OrderStatus.Rejected, "odbijena")]
+    [InlineData(OrderStatus.Cancelled, "otkazana")]
+    [InlineData(OrderStatus.Refunded, "vraćena")]
+    public void StatusTextMatchesPrd(OrderStatus status, string text)
+    {
+        Assert.Equal(text, Reasons.StatusText(status));
+    }
+
+    [Fact]
+    [Trait("Zadatak", "3.2")]
+    public void UnknownStatusTextThrows()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Reasons.StatusText((OrderStatus)99));
+    }
+
     [Fact]
     public void TestFailureTextContainsStep()
     {

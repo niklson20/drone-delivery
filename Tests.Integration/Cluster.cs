@@ -100,6 +100,19 @@ internal static class Cluster
             .Id;
     }
 
+    /// <summary>Opsezi svih Int64 particija servisa.</summary>
+    public static async Task<Int64RangePartitionInformation[]> GetInt64PartitionsAsync(FabricClient fabric, Uri serviceName)
+    {
+        var partitions = await fabric.QueryManager.GetPartitionListAsync(serviceName);
+        return partitions
+            .Select(p => p.PartitionInformation)
+            .OfType<Int64RangePartitionInformation>()
+            .ToArray();
+    }
+
+    /// <summary>Korisnik testa, <c>test-{guid}</c>, koji nijedan drugi test ne koristi (cjelina 3, „Kako se provjerava").</summary>
+    public static string NewTestUserId() => "test-" + Guid.NewGuid().ToString("N");
+
     /// <summary>Replike stateful particije, sa ulogom i stanjem.</summary>
     public static async Task<StatefulServiceReplica[]> GetReplicasAsync(FabricClient fabric, Guid partitionId)
     {

@@ -80,7 +80,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 2.8b | Pravila 1, 2 i 4 | 2.8a | ne | [x] |
 | 2.8c | Pravilo 3 i dodatna pravila | 2.8a | ne | [x] |
 | 3.1 | Uklanjanje probe | 1.8, 2.7 | da | [x] |
-| 3.2 | Računi, seed i čitanje | 3.1 | da | [ ] |
+| 3.2 | Računi, seed i čitanje | 3.1 | da | [x] |
 | 3.3a | Narudžba | 3.2, 2.8c | da | [ ] |
 | 3.3b | Novac | 3.3a | da | [ ] |
 | 3.4 | Istovremene naplate | 3.3b | da | [ ] |

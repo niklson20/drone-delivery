@@ -54,7 +54,7 @@ Redoslijed i paralelan rad:
     - poslije isporuke dron je Returning sa FreeAtSlot = s0 + 2d i slobodan je na početku tog slota
     - u `droneOutbox` je bio događaj Delivered, koji je obrisan kada ga je orkestrator potvrdio
   - (int.) Dron Returning sa FreeAtSlot ≤ tekući slot može se dodijeliti i prije nego što ga FinishReturn oslobodi (prebačeno iz 3.6).
-- [ ] **4.5 Sesija i API.** Rute za sesiju i narudžbe iz tech.md 3, sa provjerom unosa, kodovima grešaka i čitanjem statusa iz OrderService-a ili sage. U `Domain.Reasons` se dodaje tekst stanja narudžbe iz prd.md 5.1 (`statusText`), a tekst razloga je već tamo (tech.md 2.1 i 3).
+- [ ] **4.5 Sesija i API.** Rute za sesiju i narudžbe iz tech.md 3, sa provjerom unosa, kodovima grešaka i čitanjem statusa iz OrderService-a ili sage. Tekst stanja (`statusText`) i razloga je već u `Domain.Reasons` (zadatak 3.2), a OrderService ga upisuje u `OrderView` (tech.md 2.1 i 3).
   Zavisi od: 4.3.
   Provjera (int., preko HTTP-a):
   - bez kolačića 401, a za nepoznatog korisnika 400
