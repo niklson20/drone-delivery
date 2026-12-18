@@ -64,7 +64,7 @@ Agent na kraju svakog zadatka ispiše odjeljak „Kako da provjeriš" sa tačnim
 | 1.2 | Klaster sa 5 čvorova | — | da | [x] |
 | 1.3 | Rješenje i projekti | 1.1 | ne | [x] |
 | 1.4 | Infrastructure | 1.3, 1.7 | da | [x] |
-| 1.5 | AirspaceService kao proba | 1.2, 1.4 | da | [ ] |
+| 1.5 | AirspaceService kao proba | 1.2, 1.4 | da | [x] |
 | 1.6 | Client kao proba | 1.5 | da | [ ] |
 | 1.7 | deploy.ps1 | 1.2, 1.3 | da | [x] |
 | 1.8 | Prvi integracioni test | 1.6, 1.7 | da | [ ] |

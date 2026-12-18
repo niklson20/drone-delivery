@@ -24,7 +24,7 @@
   - `Logging` podešava `ILogger` sa JSON izlazom na konzolu (tech.md 10).
   - Sekcije `App` u `Settings.xml` servisa i `ConfigOverrides` u `ApplicationManifest.xml` (tech.md 2.2). Parametre aplikacije je dodao 1.7.
   Provjera: pri pokretanju svaki servis upiše u log vrijednosti svih svojih parametara iz tech.md 9, sa `SlotSeconds` i `TestMode` dobijenim iz `deploy.ps1`. OrderService i DroneService nemaju `TestMode` (tech.md 9), pa upišu samo `SlotSeconds` i ostale svoje parametre.
-- [ ] **1.5 AirspaceService kao proba.** Privremeni interfejs `IProbeService` u `Contracts`, sa metodama `PutAsync(name, value)` i `GetAsync(name)` nad Reliable Dictionary-jem `probe`. Ključ particije bira pozivalac.
+- [x] **1.5 AirspaceService kao proba.** Privremeni interfejs `IProbeService` u `Contracts`, sa metodama `PutAsync(name, value)` i `GetAsync(name)` nad Reliable Dictionary-jem `probe`. Ključ particije bira pozivalac.
   Provjera: servis je zdrav i ima 12 replika.
 - [ ] **1.6 Client kao proba.** Kestrel na portu 8080, sa `ServiceFabricIntegrationOptions.None`, da adresa nema sufiks. Privremene rute `PUT` i `GET /api/probe/{partitionKey}/{name}` pozivaju `IProbeService`.
   Provjera: `Invoke-RestMethod` vraća upisanu vrijednost, za ključeve iz bar dvije različite particije.
