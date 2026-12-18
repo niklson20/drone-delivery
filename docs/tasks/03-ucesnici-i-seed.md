@@ -51,7 +51,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   - FinishUnflown poslije naplate bez povrata vraća NotAllowed
   - StormRefund za narudžbu koja nije u letu vraća NotAllowed
   - poslije svakog scenarija checker nad snimkom OrderService-a ne prijavljuje kršenje pravila 3
-- [ ] **3.4 Istovremene naplate.** 20 istovremenih Charge za istu narudžbu. Zavisi od: 3.3b.
+- [x] **3.4 Istovremene naplate.** 20 istovremenih Charge za istu narudžbu. Zavisi od: 3.3b.
   Provjera (int.): tačno jedna stavka Charge u `ledger`, a stanje računa je umanjeno tačno za C.
 
 ### DroneService
