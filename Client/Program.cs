@@ -13,12 +13,11 @@ internal static class Program
         var logger = loggerFactory.CreateLogger("Client");
 
         // Neispravna konfiguracija baca izuzetak, pa se servis ne registruje (tech.md 2.1).
-        // Servisi dobijaju podešavanja u konstruktoru kada ih budu koristili.
-        AppSettings.Load(FabricRuntime.GetActivationContext(), logger);
+        var settings = AppSettings.Load(FabricRuntime.GetActivationContext(), logger);
 
         // Ime tipa mora odgovarati ServiceTypeName iz PackageRoot/ServiceManifest.xml.
         ServiceRuntime.RegisterServiceAsync("ClientType",
-            context => new Client(context)).GetAwaiter().GetResult();
+            context => new Client(context, settings)).GetAwaiter().GetResult();
 
         Thread.Sleep(Timeout.Infinite);
     }

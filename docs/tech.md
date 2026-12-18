@@ -697,7 +697,7 @@ Rezultati mjerenja (O7) i eval-a (O9) se upisuju u [rezultati.md](rezultati.md),
 
 **Logovi** su strukturirani i uvijek sadrže orderId, stanje sage i pokušaj. Za asistenta se bilježe broj poziva, pozvani alati, `finish_reason`, tokeni i trajanje. API ključ i tekst poruka se ne bilježe.
 
-Svaki servis piše jednu JSON liniju po događaju na konzolu (`AddJsonConsole`, vrijeme u UTC). `EntryPoint` u ServiceManifest-u ima `ConsoleRedirection`, pa Service Fabric to upisuje u datoteke:
+Svaki servis piše jednu JSON liniju po događaju na konzolu (`AddJsonConsole`, vrijeme u UTC). Najniži nivo je Information, osim za kategorije `Microsoft.AspNetCore`, koje se bilježe od Warning-a: ASP.NET Core svaki HTTP zahtjev upisuje u oko 7 redova, pa bi osvježavanje forme i opterećenje brzo izbacili logove servisa iz `ConsoleRedirection` datoteka. `EntryPoint` u ServiceManifest-u ima `ConsoleRedirection`, pa Service Fabric to upisuje u datoteke:
 
 ```xml
 <EntryPoint>

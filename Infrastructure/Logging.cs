@@ -14,6 +14,8 @@ public static class Logging
     {
         builder.ClearProviders();
         builder.SetMinimumLevel(LogLevel.Information);
+        // ASP.NET Core bilježi svaki HTTP zahtjev u više redova; od Warning-a, da ne potiskuje logove servisa (tech.md 10).
+        builder.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
         builder.AddJsonConsole(options =>
         {
             options.UseUtcTimestamp = true;
