@@ -58,7 +58,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
 
 - [x] **3.5 Imenovane particije i seed.** `Seed` i `GetSnapshot`; zona se čita iz imena particije.
   Provjera (int.): snimak pokazuje 12 slobodnih dronova, i to `z{n}-d1` do `z{n}-d3` u particiji `zone-{n}`. Ponovljen seed ne mijenja ništa.
-- [ ] **3.6 Dodjela i oslobađanje.** Assign i Release po db.md 5.
+- [x] **3.6 Dodjela i oslobađanje.** Assign i Release po db.md 5.
   Provjera (int.):
   - od 10 istovremenih dodjela u jednoj zoni uspijevaju tačno 3, sa različitim dronovima, a ostalih 7 vraća NoDrone
   - ponovljen Assign vraća isti dron

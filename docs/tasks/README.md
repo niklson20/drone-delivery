@@ -85,7 +85,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.3b | Novac | 3.3a | da | [x] |
 | 3.4 | Istovremene naplate | 3.3b | da | [x] |
 | 3.5 | Imenovane particije i seed | 3.1 | da | [x] |
-| 3.6 | Dodjela i oslobađanje | 3.5 | da | [ ] |
+| 3.6 | Dodjela i oslobađanje | 3.5 | da | [x] |
 | 3.7 | Reserve i Release | 3.1 | da | [ ] |
 | 3.8 | CloseSector, ConfirmEntry, GetClosures | 3.7 | da | [ ] |
 | 3.9 | Trka rezervacije i zatvaranja | 3.8 | da | [ ] |

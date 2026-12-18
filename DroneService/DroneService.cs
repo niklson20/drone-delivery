@@ -12,8 +12,8 @@ namespace DroneService;
 
 /// <summary>
 /// Dronovi, dodjele i letovi jedne zone (db.md 5). Particija je imenovana, <c>zone-{n}</c>, i iz
-/// njenog imena se čita zona. Za sada Seed i GetSnapshot (zadatak 3.5); Assign i Release dolaze
-/// u 3.6, TakeOff i let u 4.4, a Abort u 6.3.
+/// njenog imena se čita zona. Seed i GetSnapshot (zadatak 3.5) i Assign i Release (3.6); TakeOff
+/// i let dolaze u 4.4, a Abort u 6.3.
 /// </summary>
 internal sealed class DroneService : StatefulService, IDroneService
 {
@@ -24,11 +24,13 @@ internal sealed class DroneService : StatefulService, IDroneService
     // Čekanje na zaključan red traje najviše 2 s (tech.md 4).
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
+    private readonly ISlotClock _clock;
     private readonly ILogger _logger;
 
-    public DroneService(StatefulServiceContext context, ILogger logger)
+    public DroneService(StatefulServiceContext context, ISlotClock clock, ILogger logger)
         : base(context)
     {
+        _clock = clock;
         _logger = logger;
     }
 
@@ -73,11 +75,124 @@ internal sealed class DroneService : StatefulService, IDroneService
         return result;
     }
 
-    public Task<AssignResult> AssignAsync(string orderId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Assign dolazi u zadatku 3.6.");
+    public async Task<AssignResult> AssignAsync(string orderId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
 
-    public Task<DroneReleaseResult> ReleaseAsync(string orderId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Release dolazi u zadatku 3.6.");
+        var drones = await StateManager.GetOrAddAsync<IReliableDictionary<string, Drone>>(DronesDictionary);
+        var assignments = await StateManager.GetOrAddAsync<IReliableDictionary<string, Assignment>>(AssignmentsDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Redoslijed zaključavanja: red u assignments, pa dronovi rastućim redom droneId (db.md 5).
+        var assignment = await assignments.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+
+        AssignResult result;
+        var repeated = assignment.HasValue;
+        if (assignment.HasValue)
+        {
+            // Ponovljen Assign vraća isti dron; zakašnjeli Assign poslije oslobađanja se odbija,
+            // pa dron ne ostaje trajno dodijeljen (db.md 5).
+            result = assignment.Value.State == AssignmentState.Active
+                ? new AssignResult { Outcome = AssignOutcome.Assigned, DroneId = assignment.Value.DroneId }
+                : new AssignResult { Outcome = AssignOutcome.AlreadyReleased, DroneId = null };
+        }
+        else
+        {
+            result = new AssignResult { Outcome = AssignOutcome.NoDrone, DroneId = null };
+            var currentSlot = _clock.CurrentSlot;
+
+            // Dronovi se čitaju uvijek istim redom i sa LockMode.Update, pa dvije istovremene dodjele
+            // ne uzimaju isti dron i ne blokiraju jedna drugu (db.md 5).
+            foreach (var droneId in Zones.DroneIdsOf(Zone).Order(StringComparer.Ordinal))
+            {
+                var drone = await drones.TryGetValueAsync(tx, droneId, LockMode.Update, LockTimeout, cancellationToken);
+                if (!drone.HasValue || !IsAvailable(drone.Value, currentSlot))
+                    continue;
+
+                await drones.SetAsync(tx, droneId,
+                    drone.Value with { Status = DroneStatus.Assigned, OrderId = orderId, FreeAtSlot = null },
+                    LockTimeout, cancellationToken);
+
+                // AddAsync, a ne SetAsync: ako bi dodjela ipak već postojala, transakcija pada kao
+                // tehnička greška umjesto da se dodjela pregazi, a ponovljen poziv nalazi postojeću.
+                var active = new Assignment { OrderId = orderId, DroneId = droneId, State = AssignmentState.Active };
+                await assignments.AddAsync(tx, orderId, active, LockTimeout, cancellationToken);
+                await tx.CommitAsync();
+
+                result = new AssignResult { Outcome = AssignOutcome.Assigned, DroneId = droneId };
+                break;
+            }
+
+            // NoDrone: bez upisa (db.md 5).
+        }
+
+        _logger.LogInformation("Assign {OrderId} u zoni {ZoneId}: {Outcome}, dron {DroneId}, ponovljen: {Repeated}",
+            orderId, Keys.ZoneId(Zone), result.Outcome, result.DroneId, repeated);
+        return result;
+    }
+
+    public async Task<DroneReleaseResult> ReleaseAsync(string orderId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+
+        var drones = await StateManager.GetOrAddAsync<IReliableDictionary<string, Drone>>(DronesDictionary);
+        var assignments = await StateManager.GetOrAddAsync<IReliableDictionary<string, Assignment>>(AssignmentsDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Redoslijed zaključavanja: red u assignments, pa dron (db.md 5).
+        var assignment = await assignments.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+
+        DroneReleaseOutcome outcome;
+        string? droneId = null;
+        if (!assignment.HasValue)
+        {
+            // Trag bez drona: zakašnjeli Assign ga nalazi i vraća AlreadyReleased (db.md 5).
+            var trace = new Assignment { OrderId = orderId, DroneId = null, State = AssignmentState.Released };
+            await assignments.AddAsync(tx, orderId, trace, LockTimeout, cancellationToken);
+            await tx.CommitAsync();
+            outcome = DroneReleaseOutcome.Ok;
+        }
+        else if (assignment.Value.State != AssignmentState.Active)
+        {
+            // Released ili Flown: ponovljen poziv ništa ne mijenja.
+            outcome = DroneReleaseOutcome.Ok;
+            droneId = assignment.Value.DroneId;
+        }
+        else
+        {
+            droneId = assignment.Value.DroneId
+                ?? throw new InvalidOperationException($"Aktivna dodjela {orderId} nema dron.");
+            var drone = await drones.TryGetValueAsync(tx, droneId, LockMode.Update, LockTimeout, cancellationToken);
+
+            if (drone.HasValue && drone.Value.Status == DroneStatus.InFlight && drone.Value.OrderId == orderId)
+            {
+                // Pivot je pređen: dron je poletio, pa se dodjela više ne oslobađa (db.md 5).
+                outcome = DroneReleaseOutcome.NotAllowed;
+            }
+            else if (drone.HasValue && drone.Value.Status == DroneStatus.Assigned && drone.Value.OrderId == orderId)
+            {
+                await drones.SetAsync(tx, droneId,
+                    drone.Value with { Status = DroneStatus.Free, OrderId = null, FreeAtSlot = null },
+                    LockTimeout, cancellationToken);
+                await assignments.SetAsync(tx, orderId, assignment.Value with { State = AssignmentState.Released },
+                    LockTimeout, cancellationToken);
+                await tx.CommitAsync();
+                outcome = DroneReleaseOutcome.Ok;
+            }
+            else
+            {
+                // Aktivna dodjela uvijek ima svoj dron u stanju Assigned ili InFlight (invarijanta 2).
+                throw new InvalidOperationException(
+                    $"Aktivna dodjela {orderId} ima dron {droneId} u stanju {(drone.HasValue ? drone.Value.Status.ToString() : "nepostojeći")}.");
+            }
+        }
+
+        _logger.LogInformation("Release {OrderId} u zoni {ZoneId}: {Outcome}, dron {DroneId}, bila dodjela: {Existed}",
+            orderId, Keys.ZoneId(Zone), outcome, droneId, assignment.HasValue);
+        return new DroneReleaseResult { Outcome = outcome };
+    }
 
     public Task<TakeOffResult> TakeOffAsync(TakeOffRequest request, CancellationToken cancellationToken) =>
         throw new NotImplementedException("TakeOff dolazi u zadatku 4.4.");
@@ -99,6 +214,14 @@ internal sealed class DroneService : StatefulService, IDroneService
             Flights = await ReadAllAsync(flights, tx, cancellationToken),
         };
     }
+
+    /// <summary>
+    /// Dron se smije dodijeliti: Free, ili Returning čiji je povratak završen (FreeAtSlot ≤ tekući
+    /// slot), a FinishReturn ga još nije oslobodio (db.md 5).
+    /// </summary>
+    private static bool IsAvailable(Drone drone, long currentSlot) =>
+        drone.Status == DroneStatus.Free
+        || (drone.Status == DroneStatus.Returning && drone.FreeAtSlot <= currentSlot);
 
     /// <summary>Sve vrijednosti kolekcije, bez izmjene (tech.md 4, Snimci).</summary>
     private static async Task<TValue[]> ReadAllAsync<TValue>(IReliableDictionary<string, TValue> dictionary,
