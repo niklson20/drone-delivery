@@ -22,12 +22,14 @@
   - `AppSettings` čita sekciju `App` iz konfiguracionog paketa `Config` u tipizovana svojstva iz tech.md 9. Vrijednost koja nedostaje ili je neispravna zaustavlja servis pri pokretanju. Jedini izuzetak je `LlmApiKey`, koji može biti prazan.
   - `Proxies` pravi `ServiceProxyFactory` sa `OperationTimeout` iz `CallTimeoutMs` i ima metode za ključ particije: Int64 za orkestrator, OrderService i AirspaceService, a ime particije za DroneService.
   - `Logging` podešava `ILogger` sa JSON izlazom na konzolu (tech.md 10).
+  - Sekcije `App` u `Settings.xml` servisa i `ConfigOverrides` u `ApplicationManifest.xml` (tech.md 2.2). Parametre aplikacije je dodao 1.7.
   Provjera: pri pokretanju svaki servis upiše u log vrijednosti `SlotSeconds` i `TestMode` dobijene iz `deploy.ps1`.
 - [ ] **1.5 AirspaceService kao proba.** Privremeni interfejs `IProbeService` u `Contracts`, sa metodama `PutAsync(name, value)` i `GetAsync(name)` nad Reliable Dictionary-jem `probe`. Ključ particije bira pozivalac.
   Provjera: servis je zdrav i ima 12 replika.
 - [ ] **1.6 Client kao proba.** Kestrel na portu 8080, sa `ServiceFabricIntegrationOptions.None`, da adresa nema sufiks. Privremene rute `PUT` i `GET /api/probe/{partitionKey}/{name}` pozivaju `IProbeService`.
   Provjera: `Invoke-RestMethod` vraća upisanu vrijednost, za ključeve iz bar dvije različite particije.
 - [ ] **1.7 deploy.ps1.** Koraci su u tech.md 11.1. Parametri su `-SlotSeconds` (podrazumijevano 60), `-TestMode` (prekidač) i opcioni `-LlmBaseUrl`.
+  Zadatak dodaje i `<Parameters>` u `ApplicationManifest.xml`: sve parametre iz tech.md 9 i `LlmApiKey`, sa podrazumijevanim vrijednostima, jer bez njih `New-ServiceFabricApplication` ne prima parametre. `ConfigOverrides` dodaje 1.4, a `EnvironmentOverrides` za ključ 8.1. Skripta je samostalna i ne učitava `common.ps1`, jer njega pravi tek 3.12.
   Provjera:
   - Dva uzastopna pokretanja uspijevaju, a podaci iz prvog su nestali.
   - Vrijednost ključa se ne pojavljuje u ispisu skripte, ni sa `-Verbose`.

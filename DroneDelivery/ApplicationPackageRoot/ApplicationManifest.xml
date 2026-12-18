@@ -4,7 +4,21 @@
                      xmlns="http://schemas.microsoft.com/2011/01/fabric"
                      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
                      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- Parametri iz tech.md 9. deploy.ps1 zadaje samo SlotSeconds, TestMode, LlmApiKey i, opciono, LlmBaseUrl. -->
   <Parameters>
+    <Parameter Name="SlotSeconds" DefaultValue="60" />
+    <Parameter Name="TakeoffWindowPercent" DefaultValue="25" />
+    <Parameter Name="DefaultClosureSlots" DefaultValue="10" />
+    <Parameter Name="SagaTickMs" DefaultValue="200" />
+    <Parameter Name="DroneTickMs" DefaultValue="200" />
+    <Parameter Name="OutboxTickMs" DefaultValue="200" />
+    <Parameter Name="CallTimeoutMs" DefaultValue="2000" />
+    <Parameter Name="AssistantMaxCalls" DefaultValue="5" />
+    <Parameter Name="AssistantDeadlineSeconds" DefaultValue="30" />
+    <Parameter Name="LlmBaseUrl" DefaultValue="https://generativelanguage.googleapis.com/v1beta/openai/" />
+    <Parameter Name="LlmModel" DefaultValue="gemini-3.5-flash-lite" />
+    <Parameter Name="TestMode" DefaultValue="false" />
+    <Parameter Name="LlmApiKey" DefaultValue="" />
   </Parameters>
 
   <ServiceManifestImport>
