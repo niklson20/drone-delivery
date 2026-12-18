@@ -435,7 +435,11 @@ Checker radi nad snimkom podataka koji dobija kao ulaz. Tako se isti kod može p
 
 ### Snimak
 
-`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća listu `Violation(Rule, Subject, Details)`: pravilo, narudžbu, dron ili slotKey, i sporne vrijednosti.
+`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća `InvariantCheckResult`: oznaku `IsFinal` (broj aktivnih saga u snimku je 0) i niz `Violation(Rule, Subject, Details)`, sa pravilom, narudžbom, dronom ili slotKey-jem, i spornim vrijednostima.
+
+Svako pravilo je klasa u `Domain/Invariants/` koja implementira `IInvariantRule`. Checker ih pronalazi sam, po tom interfejsu, i poziva redom iz enuma `ViolationRule`. Zato novo pravilo ne mijenja `InvariantChecker`. Dvije klase za isto pravilo su greška i checker tada baca izuzetak.
+
+`SystemSnapshot`, `Violation` i `InvariantCheckResult` su `sealed record` bez `[DataContract]`. Ne šalju se preko remoting-a i ne upisuju se u Reliable Collections, jer Client snimak spaja iz snimaka particija, a checker pokreće u svom procesu.
 
 ### Tačna pravila
 

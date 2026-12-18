@@ -47,7 +47,7 @@
 
 Svako pravilo je u svojoj klasi u `Domain/Invariants/`, a `InvariantChecker` ih samo poziva redom. Zato 2.8b i 2.8c mogu da rade dva agenta istovremeno, bez izmjene iste datoteke.
 
-- [ ] **2.8a Snimak i builder.** `SystemSnapshot`, `Violation`, `ViolationRule` i `InvariantChecker` sa listom pravila, za sada praznom, i oznakom da li je rezultat konačan. U `Tests` napraviti `SnapshotBuilder` koji pravi ispravne snimke za tipične ishode:
+- [x] **2.8a Snimak i builder.** `SystemSnapshot`, `Violation`, `ViolationRule` i `InvariantChecker` sa listom pravila, za sada praznom, i oznakom da li je rezultat konačan. U `Tests` napraviti `SnapshotBuilder` koji pravi ispravne snimke za tipične ishode:
   - isporučena
   - odbijena u svakom od koraka 1–4
   - otkazana poslije naplate
