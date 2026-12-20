@@ -249,7 +249,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | | `ConfirmEntryAsync(orderId, sectorId, slot)` | Open, Closed (closureId), NotReserved |
 | | `CloseSectorAsync(CloseSectorRequest)`: ClosureId, SectorId, Slots | Closed ili Existing, uz FromSlot, ToSlot i broj pogođenih narudžbi |
 | | `SetStormOutboxPausedAsync(paused)` | Ok, NotTestMode |
-| | `GetSnapshotAsync()` | slotovi, tragovi oslobađanja (`ReleaseEntry`: ključ i ReleaseMark, db.md 6), zatvaranja |
+| | `GetSnapshotAsync()` | slotovi, tragovi oslobađanja (`ReleaseEntry`: ključ i ReleaseMark, db.md 6), zatvaranja i neposlata obavještenja iz `stormOutbox` |
 | `IAirspaceQueries`, isti servis | `GetClosuresAsync(sectorId)` | zatvaranja sektora, od najnovijeg |
 | `IAssistantService`, bez particije | `AskAsync(AskRequest)`: UserId, Text, History | `AskResult`: Available, Text, Proposal?, ToolCalls, LlmCalls, UnavailableReason? (8.3; enum u `Contracts`, jer nije ishod sage) |
 

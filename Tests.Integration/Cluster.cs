@@ -36,6 +36,15 @@ internal static class Cluster
     public static ISlotClock SlotClock() => new SystemSlotClock(SlotSeconds, takeoffWindowPercent: 25);
 
     /// <summary>
+    /// Sektori koje koriste samo testovi zatvaranja (cjelina 3, „Kako se provjerava"): prvi i
+    /// posljednji red mreže.
+    /// </summary>
+    public static readonly string[] ClosureSectors = World.AllSectors
+        .Where(s => s.Y is 0 or World.GridSize - 1)
+        .Select(s => s.Id)
+        .ToArray();
+
+    /// <summary>
     /// Ponavlja poziv dok ne uspije, najviše <see cref="RecoveryTimeout"/>. Svaki pokušaj ograničava
     /// <c>OperationTimeout</c> proksija. Poslije roka se baca greška posljednjeg pokušaja.
     /// </summary>

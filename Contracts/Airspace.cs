@@ -24,7 +24,7 @@ public interface IAirspaceService : IService
     /// <summary>Pauza slanja iz <c>stormOutbox</c>; samo u testnom režimu.</summary>
     Task<SetStormOutboxPausedResult> SetStormOutboxPausedAsync(bool paused, CancellationToken cancellationToken);
 
-    /// <summary>Svi slotovi, tragovi oslobađanja i zatvaranja ove particije, za checker (db.md 11).</summary>
+    /// <summary>Svi slotovi, tragovi oslobađanja, zatvaranja i neposlata obavještenja ove particije (db.md 11).</summary>
     Task<AirspaceServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken);
 }
 
@@ -116,4 +116,7 @@ public sealed record AirspaceServiceSnapshot
     [DataMember] public required ReleaseEntry[] Releases { get; init; }
 
     [DataMember] public required Closure[] Closures { get; init; }
+
+    /// <summary>Redovi iz <c>stormOutbox</c>; služe provjerama i ne ulaze u <c>SystemSnapshot</c>.</summary>
+    [DataMember] public required StormNotice[] StormOutbox { get; init; }
 }

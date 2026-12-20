@@ -61,6 +61,9 @@ public sealed record Closure
 
     [DataMember] public long ToSlot { get; init; }
 
+    /// <summary>Broj pogođenih narudžbi pri zatvaranju. Ponovljen CloseSector vraća ovaj broj, jer se obavještenja poslije slanja brišu.</summary>
+    [DataMember] public int AffectedOrders { get; init; }
+
     [DataMember] public DateTime CreatedAt { get; init; }
 }
 

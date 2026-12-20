@@ -258,7 +258,7 @@ Bez njega je moguć ovaj slijed: stari primarni orkestratora pošalje Reserve ko
 
 ### `closures`: closureId → Closure
 
-Polja: ClosureId, SectorId, FromSlot, ToSlot, CreatedAt. Služi za idempotentnost skripte i za odgovor asistenta „sektor je zatvoren zbog oluje od 14:02". Oba kraja intervala su uključena, pa podrazumijevano zatvaranje u slotu t obuhvata slotove od t + 1 do t + 10.
+Polja: ClosureId, SectorId, FromSlot, ToSlot, AffectedOrders (int), CreatedAt. AffectedOrders je broj pogođenih narudžbi pri zatvaranju. Čuva se ovdje, jer ga ponovljen CloseSector mora vratiti i kada su obavještenja već poslata i obrisana. Služi za idempotentnost skripte i za odgovor asistenta „sektor je zatvoren zbog oluje od 14:02". Oba kraja intervala su uključena, pa podrazumijevano zatvaranje u slotu t obuhvata slotove od t + 1 do t + 10.
 
 ### `stormOutbox`: `{closureId}|{orderId}` → StormNotice
 
@@ -273,7 +273,7 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | Reserve | slot ≤ tekući: SlotStarted, bez upisa. Inače zaključaj red, pa provjeri trag u `releases`: postoji → AlreadyReleased. Red ne postoji → upiši rezervaciju (Reserved). Red ima ClosureId → Closed sa closureId. Ista narudžba i pokušaj → Reserved bez izmjene. Drugi OrderId ili drugi pokušaj → Taken |
 | Release | zaključaj red, upiši trag u `releases` ako ga nema. Ako se poklapaju OrderId i Attempt: red sa ClosureId gubi samo rezervaciju, a red bez njega se briše. Uvijek Ok |
 | ConfirmEntry | pročitaj red sa `LockMode.Update` i vrati: Closed ako ima ClosureId, Open ako ga drži ta narudžba, inače NotReserved; ništa ne mijenja |
-| CloseSector | closureId već postoji: Existing sa upisanim intervalom. Inače F = tekući + 1 i ToSlot = F + Slots − 1. Zaključaj redove od F do ToSlot rastućim redom, pa ponovo pročitaj sat; ako je F počeo, odustani od transakcije i ponovi sa novim F, najviše 3 puta. Zatim upiši ClosureId u svaki red koji ga nema (novi red ako ne postoji), `stormOutbox` za svaki red sa rezervacijom, i `closures` |
+| CloseSector | closureId već postoji: Existing sa upisanim intervalom i brojem pogođenih narudžbi. Inače F = tekući + 1 i ToSlot = F + Slots − 1. Zaključaj redove od F do ToSlot rastućim redom, pa ponovo pročitaj sat; ako je F počeo, odustani od transakcije i ponovi sa novim F, ukupno najviše 3 pokušaja; poslije toga izuzetak, pa pozivalac smije ponoviti isti closureId. Zatim upiši ClosureId u svaki red koji ga nema (novi red ako ne postoji), `stormOutbox` za svaki red sa rezervacijom, i `closures` |
 | GetClosures | zatvaranja tog sektora iz `closures`, od najnovijeg; samo čitanje |
 
 - **Rezervacija tekućeg slota se odbija.** Redovi za prošle i tekući slot tako se više ne mijenjaju rezervacijom, na šta se oslanja nadoknada leta (tech.md 6.3, T3). Release je dozvoljen i za te redove, jer kompenzacija mora da oslobodi i propušteni polazak.
@@ -439,7 +439,7 @@ Checker radi nad snimkom podataka koji dobija kao ulaz. Tako se isti kod može p
 
 ### Snimak
 
-`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. `InvariantChecker.Check(snapshot)` vraća `InvariantCheckResult`: oznaku `IsFinal` (broj aktivnih saga u snimku je 0) i niz `Violation(Rule, Subject, Details)`, sa pravilom, narudžbom, dronom ili slotKey-jem, i spornim vrijednostima. Kršenje stanja računa u pravilu Money ne pripada jednoj narudžbi, pa nosi userId.
+`Domain.SystemSnapshot` sadrži sve redove iz `accounts`, `orders`, `ledger`, `drones`, `assignments`, `flights`, `slots`, `releases` (kao `ReleaseEntry`, poglavlje 6), `closures` i `sagas`, broj aktivnih saga i tekući slot u trenutku snimanja. Outbox kolekcije i `signals` nisu u snimku. Izuzetak je snimak jedne particije AirspaceService-a (`AirspaceServiceSnapshot`), koji nosi i redove iz `stormOutbox`, samo da ih integracioni testovi mogu provjeriti; ne prenose se u `SystemSnapshot`. `InvariantChecker.Check(snapshot)` vraća `InvariantCheckResult`: oznaku `IsFinal` (broj aktivnih saga u snimku je 0) i niz `Violation(Rule, Subject, Details)`, sa pravilom, narudžbom, dronom ili slotKey-jem, i spornim vrijednostima. Kršenje stanja računa u pravilu Money ne pripada jednoj narudžbi, pa nosi userId.
 
 Svako pravilo je klasa u `Domain/Invariants/` koja implementira `IInvariantRule`. Checker ih pronalazi sam, po tom interfejsu, i poziva redom iz enuma `ViolationRule`. Zato novo pravilo ne mijenja `InvariantChecker`. Dvije klase za isto pravilo su greška i checker tada baca izuzetak.
 

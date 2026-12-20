@@ -11,15 +11,19 @@ using Microsoft.ServiceFabric.Services.Runtime;
 namespace AirspaceService;
 
 /// <summary>
-/// Rezervacije parova (sektor, slot), tragovi oslobađanja i zatvaranja (db.md 6).
-/// Reserve i GetSnapshot (zadatak 3.1) i Release (3.7); ConfirmEntry, CloseSector i GetClosures
-/// dolaze u 3.8, a pauza <c>stormOutbox</c>-a u 6.4.
+/// Rezervacije parova (sektor, slot), tragovi oslobađanja, zatvaranja i obavještenja o oluji (db.md 6).
+/// Slanje iz <c>stormOutbox</c> i njegova pauza dolaze u 6.1.
 /// </summary>
-internal sealed class AirspaceService : StatefulService, IAirspaceService
+internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirspaceQueries
 {
     private const string SlotsDictionary = "slots";
     private const string ReleasesDictionary = "releases";
     private const string ClosuresDictionary = "closures";
+    private const string StormOutboxDictionary = "stormOutbox";
+
+    // Dozvoljen broj slotova jednog zatvaranja i broj pokušaja na granici slota (db.md 6).
+    private const int MaxClosureSlots = 100;
+    private const int MaxCloseAttempts = 3;
 
     // Čekanje na zaključan red traje najviše 2 s (tech.md 4).
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
@@ -147,21 +151,172 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService
         return new SlotReleaseResult { Outcome = SlotReleaseOutcome.Ok };
     }
 
-    public Task<ConfirmEntryResult> ConfirmEntryAsync(string orderId, string sectorId, long slot,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("ConfirmEntry dolazi u zadatku 3.8.");
+    public async Task<ConfirmEntryResult> ConfirmEntryAsync(string orderId, string sectorId, long slot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+        ArgumentException.ThrowIfNullOrEmpty(sectorId);
 
-    public Task<CloseSectorResult> CloseSectorAsync(CloseSectorRequest request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("CloseSector dolazi u zadatku 3.8.");
+        var slots = await StateManager.GetOrAddAsync<IReliableDictionary<string, SlotCell>>(SlotsDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // LockMode.Update: provjera čeka zatvaranje koje je isti red već zaključalo (tech.md 7).
+        var cell = await slots.TryGetValueAsync(tx, Keys.SlotKey(sectorId, slot), LockMode.Update, LockTimeout,
+            cancellationToken);
+
+        ConfirmEntryResult result;
+        if (cell.HasValue && cell.Value.ClosureId is { } closureId)
+            result = new ConfirmEntryResult { Outcome = ConfirmEntryOutcome.Closed, ClosureId = closureId };
+        else if (cell.HasValue && cell.Value.OrderId == orderId)
+            result = new ConfirmEntryResult { Outcome = ConfirmEntryOutcome.Open };
+        else
+            result = new ConfirmEntryResult { Outcome = ConfirmEntryOutcome.NotReserved };
+
+        _logger.LogInformation("ConfirmEntry {OrderId}, sektor {SectorId}, slot {Slot}: {Outcome}",
+            orderId, sectorId, slot, result.Outcome);
+        return result;
+    }
+
+    public async Task<CloseSectorResult> CloseSectorAsync(CloseSectorRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrEmpty(request.ClosureId);
+        ArgumentException.ThrowIfNullOrEmpty(request.SectorId);
+        ArgumentOutOfRangeException.ThrowIfLessThan(request.Slots, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(request.Slots, MaxClosureSlots);
+
+        for (var attempt = 1; attempt <= MaxCloseAttempts; attempt++)
+        {
+            var result = await TryCloseSectorAsync(request, cancellationToken);
+            if (result is not null)
+            {
+                _logger.LogInformation(
+                    "CloseSector {ClosureId}, sektor {SectorId}: {Outcome}, slotovi {FromSlot}-{ToSlot}, pogođenih narudžbi: {AffectedOrders}",
+                    request.ClosureId, request.SectorId, result.Outcome, result.FromSlot, result.ToSlot, result.AffectedOrders);
+                return result;
+            }
+
+            _logger.LogWarning(
+                "CloseSector {ClosureId}, sektor {SectorId}: prvi slot je počeo tokom zaključavanja, pokušaj {Attempt} od {MaxAttempts}",
+                request.ClosureId, request.SectorId, attempt, MaxCloseAttempts);
+        }
+
+        // Nema poslovnog ishoda: pozivalac smije ponoviti isti closureId (tech.md 4).
+        throw new InvalidOperationException(
+            $"Zatvaranje sektora {request.SectorId} nije uspjelo ni iz {MaxCloseAttempts}. pokušaja, jer je prvi slot svaki put počeo tokom zaključavanja.");
+    }
+
+    /// <summary>
+    /// Jedna transakcija zatvaranja. Vraća null, bez upisa, ako je prvi slot počeo dok su se redovi
+    /// zaključavali; tada se računa novi interval (tech.md 7).
+    /// </summary>
+    private async Task<CloseSectorResult?> TryCloseSectorAsync(CloseSectorRequest request, CancellationToken cancellationToken)
+    {
+        var slots = await StateManager.GetOrAddAsync<IReliableDictionary<string, SlotCell>>(SlotsDictionary);
+        var closures = await StateManager.GetOrAddAsync<IReliableDictionary<string, Closure>>(ClosuresDictionary);
+        var stormOutbox = await StateManager.GetOrAddAsync<IReliableDictionary<string, StormNotice>>(StormOutboxDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Redoslijed zaključavanja iz db.md 6: closures, slots rastućim redom slota, pa stormOutbox.
+        var existing = await closures.TryGetValueAsync(tx, request.ClosureId, LockMode.Update, LockTimeout, cancellationToken);
+        if (existing.HasValue)
+            return ResultOf(CloseSectorOutcome.Existing, existing.Value);
+
+        var fromSlot = _clock.CurrentSlot + 1;
+        var toSlot = fromSlot + request.Slots - 1;
+
+        var cells = new List<SlotCell>(request.Slots);
+        for (var slot = fromSlot; slot <= toSlot; slot++)
+        {
+            var cell = await slots.TryGetValueAsync(tx, Keys.SlotKey(request.SectorId, slot), LockMode.Update,
+                LockTimeout, cancellationToken);
+            cells.Add(cell.HasValue ? cell.Value : new SlotCell { SectorId = request.SectorId, Slot = slot });
+        }
+
+        // Tek kada su svi redovi zaključani: slot koji je već počeo se ne zatvara (tech.md 7).
+        var lockedAt = _clock.UtcNow;
+        if (_clock.SlotOf(lockedAt) >= fromSlot)
+            return null;
+
+        // Kod zatvaranja koja se preklapaju ostaje prvi ClosureId (db.md 6).
+        foreach (var cell in cells.Where(c => c.ClosureId is null))
+        {
+            await slots.SetAsync(tx, Keys.SlotKey(cell.SectorId, cell.Slot), cell with { ClosureId = request.ClosureId },
+                LockTimeout, cancellationToken);
+        }
+
+        // Obavještenje dobija svaka rezervacija u intervalu, i kada je red zatvoren ranije.
+        var notices = new List<StormNotice>();
+        foreach (var cell in cells)
+        {
+            if (cell.OrderId is not { } orderId || cell.Attempt is not { } attempt)
+                continue;
+
+            var notice = new StormNotice
+            {
+                ClosureId = request.ClosureId,
+                OrderId = orderId,
+                Attempt = attempt,
+                SectorId = cell.SectorId,
+                Slot = cell.Slot,
+            };
+            await stormOutbox.SetAsync(tx, Keys.StormNoticeKey(request.ClosureId, orderId), notice, LockTimeout, cancellationToken);
+            notices.Add(notice);
+        }
+
+        var closure = new Closure
+        {
+            ClosureId = request.ClosureId,
+            SectorId = request.SectorId,
+            FromSlot = fromSlot,
+            ToSlot = toSlot,
+            AffectedOrders = notices.Select(n => n.OrderId).Distinct().Count(),
+            CreatedAt = lockedAt,
+        };
+        await closures.AddAsync(tx, request.ClosureId, closure, LockTimeout, cancellationToken);
+        await tx.CommitAsync();
+
+        // Jedan red po narudžbi, da se i pogođena narudžba nađe u logu po orderId-ju (tech.md 10).
+        foreach (var notice in notices)
+        {
+            _logger.LogInformation(
+                "CloseSector {ClosureId} pogađa {OrderId}, pokušaj {Attempt}, sektor {SectorId}, slot {Slot}",
+                notice.ClosureId, notice.OrderId, notice.Attempt, notice.SectorId, notice.Slot);
+        }
+
+        return ResultOf(CloseSectorOutcome.Closed, closure);
+    }
+
+    private static CloseSectorResult ResultOf(CloseSectorOutcome outcome, Closure closure) => new()
+    {
+        Outcome = outcome,
+        FromSlot = closure.FromSlot,
+        ToSlot = closure.ToSlot,
+        AffectedOrders = closure.AffectedOrders,
+    };
+
+    public async Task<Closure[]> GetClosuresAsync(string sectorId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sectorId);
+
+        var closures = await StateManager.GetOrAddAsync<IReliableDictionary<string, Closure>>(ClosuresDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+        var all = await ReadAllAsync(closures, tx, (_, closure) => closure, cancellationToken);
+        return all.Where(c => c.SectorId == sectorId).OrderByDescending(c => c.CreatedAt).ToArray();
+    }
 
     public Task<SetStormOutboxPausedResult> SetStormOutboxPausedAsync(bool paused, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Pauza slanja iz stormOutbox dolazi u zadatku 6.4.");
+        throw new NotImplementedException("Pauza slanja iz stormOutbox dolazi u zadatku 6.1.");
 
     public async Task<AirspaceServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {
         var slots = await StateManager.GetOrAddAsync<IReliableDictionary<string, SlotCell>>(SlotsDictionary);
         var releases = await StateManager.GetOrAddAsync<IReliableDictionary<string, ReleaseMark>>(ReleasesDictionary);
         var closures = await StateManager.GetOrAddAsync<IReliableDictionary<string, Closure>>(ClosuresDictionary);
+        var stormOutbox = await StateManager.GetOrAddAsync<IReliableDictionary<string, StormNotice>>(StormOutboxDictionary);
 
         using var tx = StateManager.CreateTransaction();
         return new AirspaceServiceSnapshot
@@ -170,6 +325,7 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService
             Releases = await ReadAllAsync(releases, tx, (key, mark) => new ReleaseEntry { Key = key, Mark = mark },
                 cancellationToken),
             Closures = await ReadAllAsync(closures, tx, (_, closure) => closure, cancellationToken),
+            StormOutbox = await ReadAllAsync(stormOutbox, tx, (_, notice) => notice, cancellationToken),
         };
     }
 

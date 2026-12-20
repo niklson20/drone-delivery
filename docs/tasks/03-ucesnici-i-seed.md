@@ -76,7 +76,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   - Release sa drugim Attempt ne briše rezervaciju
   - Reserve za tekući slot vraća SlotStarted
   - 20 parova istovremenih Reserve i Release iste narudžbe i pokušaja završava bez `TimeoutException`, a svaki put bez rezervacije na kraju
-- [ ] **3.8 CloseSector, ConfirmEntry i GetClosures** po db.md 6.
+- [x] **3.8 CloseSector, ConfirmEntry i GetClosures** po db.md 6.
   Provjera (int.):
   - zatvaranje na 3 slota obuhvata tekući + 1 do tekući + 3
   - rezervacija u tom intervalu dobija obavještenje u `stormOutbox`, a rezervacija van njega ne dobija

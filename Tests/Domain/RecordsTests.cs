@@ -99,7 +99,7 @@ public sealed class RecordsTests
             Key = Keys.ReleaseKey(OrderId, 3, "4-3"),
             Mark = new ReleaseMark { Slot = 29957043, ReleasedAt = UpdatedAt },
         },
-        new Closure { ClosureId = ClosureId, SectorId = "4-3", FromSlot = 29957043, ToSlot = 29957052, CreatedAt = CreatedAt },
+        new Closure { ClosureId = ClosureId, SectorId = "4-3", FromSlot = 29957043, ToSlot = 29957052, AffectedOrders = 2, CreatedAt = CreatedAt },
         Notice,
         new ReservedPair { SectorId = "4-3", Slot = 29957043, State = PairState.Released },
         new FailedAttempt { Attempt = 1, SectorId = "4-2", Slot = 29957042, Cause = ReserveOutcome.Closed, ClosureId = ClosureId },
