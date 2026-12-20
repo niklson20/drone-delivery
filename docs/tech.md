@@ -1,6 +1,6 @@
 # Tehnički dizajn: dostava dronovima
 
-Ovaj dokument opisuje **kako** sistem radi: servise, pozive, vrijeme, oporavak, asistenta i testiranje. Pravila poslovanja su u [prd.md](prd.md), a kolekcije i transakcije u [db.md](db.md). Odluke kojih nema u specifikaciji označene su sa T1–T15 i sabrane u poglavlju 13.
+Ovaj dokument opisuje **kako** sistem radi: servise, pozive, vrijeme, oporavak, asistenta i testiranje. Pravila poslovanja su u [prd.md](prd.md), a kolekcije i transakcije u [db.md](db.md). Odluke kojih nema u specifikaciji označene su sa T1–T17 i sabrane u poglavlju 13.
 
 ## 1. Tehnologije
 
@@ -822,6 +822,17 @@ Priprema se pravi jednom po slučaju, a zatim se slučaj pokreće 3 puta. Prije 
 
 **Eval i kvota.** Puni eval je 30 poruka, sa najviše 5 poziva po poruci, dakle do 150 poziva; obično su 1–2 po poruci. Kvota od 15 zahtjeva u minuti znači najmanje 4 s po pozivu, pa skripta poslije svake poruke čeka 4 s puta broj poziva koje je ta poruka potrošila. U testnom režimu odgovor sadrži i taj broj. Dnevna kvota od 500 dovoljna je za bar 3 puna eval-a. Ako se kvota ipak potroši, taj pokušaj se ispisuje posebno kao „nije izmjeren": ne računa se ni kao prolaz ni kao pad, i ponavlja se kasnije.
 
+### 11.5 Pokretanje iz Visual Studio-a
+
+Aplikacija se može pokrenuti i iz Visual Studio-a 2022, sa F5, za debagovanje (T17). Za testove, skripte i demo koristi se `deploy.ps1`.
+
+- Visual Studio se pokreće kao administrator, sa pokrenutim klasterom od 5 čvorova. Početni projekat je `DroneDelivery`, a konfiguracija Debug, x64.
+- `DroneDelivery/PublishProfiles/Local.5Node.xml` je profil, a `DroneDelivery/ApplicationParameters/Local.5Node.xml` zadaje `SlotSeconds` 5 i `TestMode` true, kao `deploy.ps1 -SlotSeconds 5 -TestMode`.
+- `DroneDelivery/Scripts/Deploy-FabricApplication.ps1` je nepromijenjena skripta iz šablona Visual Studio-a, pa ne prati pravila za skripte iz ovog poglavlja.
+- F5 zamjenjuje instaliranu aplikaciju i briše njene podatke, a kraj debagovanja je podrazumijevano uklanja. Poslije toga se za testove ponovo pokreće `deploy.ps1`. F5 ne provjerava zaključavanje klastera, pa se ne koristi dok neki agent radi na klasteru.
+- `LLM_API_KEY` iz `.env` se ne čita, pa asistent nije dostupan. Ključ se ne upisuje u datoteku sa parametrima, jer je ona u git-u.
+- Visual Studio pri pokretanju prepisuje `ApplicationManifest.xml` i izbacuje podrazumijevane vrijednosti. Zato se datoteka čuva u tom obliku, bez `ServicePackageActivationMode="SharedProcess"` i `InstanceCount="1"`.
+
 ## 12. Redoslijed izrade
 
 | # | Cjelina | Gotovo kada |
@@ -857,3 +868,4 @@ Checker dolazi prije failover-a i oluje, jer se njime dokazuje da ti scenariji r
 | T14 | Odluke sage i leta su čiste funkcije u `Domain` (`SagaDecider`, `FlightDecider`), a izvršavanje (`SagaRunner`) radi preko interfejsa za stanje i pozive. | Saga je najsloženiji dio sistema. Ovako se svaki prelaz, nepoznat ishod i paralelno izvršavanje testiraju bez klastera, sa lažnim satom i lažnim servisima. |
 | T15 | Logika asistenta je u AssistantService-u, bez zavisnosti od SF-a, a `Tests` referencira taj projekat. | Petlja, alati i rokovi se testiraju sa lažnim LLM serverom, bez klastera i bez potrošnje kvote. Poseban projekat samo za to nije potreban. |
 | T16 | Redovi se iz Reliable Dictionary brišu sa `TryRemoveAsync`, iako ga vježbe ne koriste. | db.md 6 i 12 traže brisanje redova iz `slots`, `activeSagas`, `signals` i outbox kolekcija, a vježbe pokazuju samo uklanjanje iz reda (`TryDequeueAsync`). |
+| T17 | Aplikacija se može pokrenuti i iz Visual Studio-a (F5), pored `deploy.ps1`. | Debagovanje servisa na klasteru, kao na vježbama. `deploy.ps1` ostaje za testove i demo, jer čita ključ i uvijek daje čistu Release instalaciju. |

@@ -10,6 +10,9 @@ obj/
 *.suo
 TestResults/
 
+# Visual Studio pravi sam pri otvaranju rješenja; Client se pokreće na klasteru
+Client/Properties/launchSettings.json
+
 # Service Fabric paket aplikacije
 pkg/
 
