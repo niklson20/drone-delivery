@@ -68,7 +68,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
 
 ### AirspaceService
 
-- [ ] **3.7 Reserve i Release** po db.md 6. Reserve je urađen u 3.1; ovdje se dodaje Release i provjerava oboje.
+- [x] **3.7 Reserve i Release** po db.md 6. Reserve je urađen u 3.1; ovdje se dodaje Release i provjerava oboje.
   Provjera (int.):
   - od 50 istovremenih rezervacija istog para, za različite narudžbe, uspijeva tačno jedna, a ostale vraćaju Taken
   - ponovljen Reserve iste narudžbe i pokušaja vraća Reserved bez izmjene

@@ -467,4 +467,4 @@ Rezultat je konačan samo ako je broj aktivnih saga 0 (tech.md 10). Inače se kr
 - **Računi:** 11 redova u `accounts` i 11 Seed stavki u `ledger`. Ponovljen seed ne dodaje novac, jer txId već postoji.
 - **Dronovi:** po 3 reda u svakoj zoni, svi Free. Ponovljen seed ne mijenja postojeće.
 - **Čisto stanje:** dobija se uklanjanjem i ponovnim instaliranjem aplikacije.
-- **Brisanje:** istorija se ne briše, jer je checker koristi, a količina je mala. Brišu se samo redovi u `activeSagas`, `signals` i outbox kolekcijama.
+- **Brisanje:** istorija se ne briše, jer je checker koristi, a količina je mala. Brišu se samo redovi u `activeSagas`, `signals` i outbox kolekcijama, i redovi u `slots` koje oslobodi Release, ako nemaju ClosureId (poglavlje 6).

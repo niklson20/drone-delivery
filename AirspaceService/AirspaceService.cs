@@ -12,8 +12,8 @@ namespace AirspaceService;
 
 /// <summary>
 /// Rezervacije parova (sektor, slot), tragovi oslobađanja i zatvaranja (db.md 6).
-/// Za sada Reserve i GetSnapshot (zadatak 3.1); Release dolazi u 3.7, a ConfirmEntry,
-/// CloseSector, GetClosures i pauza <c>stormOutbox</c>-a u 3.8 i 6.4.
+/// Reserve i GetSnapshot (zadatak 3.1) i Release (3.7); ConfirmEntry, CloseSector i GetClosures
+/// dolaze u 3.8, a pauza <c>stormOutbox</c>-a u 6.4.
 /// </summary>
 internal sealed class AirspaceService : StatefulService, IAirspaceService
 {
@@ -99,9 +99,53 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService
         return Log(request, result);
     }
 
-    public Task<SlotReleaseResult> ReleaseAsync(string orderId, int attempt, string sectorId, long slot,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Release dolazi u zadatku 3.7.");
+    public async Task<SlotReleaseResult> ReleaseAsync(string orderId, int attempt, string sectorId, long slot,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+        ArgumentException.ThrowIfNullOrEmpty(sectorId);
+
+        // Sat se ne provjerava: kompenzacija oslobađa i tekući i prošli slot (db.md 6).
+        var slotKey = Keys.SlotKey(sectorId, slot);
+        var releaseKey = Keys.ReleaseKey(orderId, attempt, sectorId);
+
+        var slots = await StateManager.GetOrAddAsync<IReliableDictionary<string, SlotCell>>(SlotsDictionary);
+        var releases = await StateManager.GetOrAddAsync<IReliableDictionary<string, ReleaseMark>>(ReleasesDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+
+        // Isti redoslijed kao u Reserve: red u slots, pa releases (db.md 6).
+        var cell = await slots.TryGetValueAsync(tx, slotKey, LockMode.Update, LockTimeout, cancellationToken);
+        var release = await releases.TryGetValueAsync(tx, releaseKey, LockMode.Update, LockTimeout, cancellationToken);
+
+        // Trag ostaje i kada rezervacija ne postoji, da zakašnjeli Reserve ne zauzme par (db.md 6).
+        if (!release.HasValue)
+        {
+            var mark = new ReleaseMark { Slot = slot, ReleasedAt = _clock.UtcNow };
+            await releases.AddAsync(tx, releaseKey, mark, LockTimeout, cancellationToken);
+        }
+
+        var held = cell.HasValue && cell.Value.OrderId == orderId && cell.Value.Attempt == attempt;
+        if (held && cell.Value.ClosureId is not null)
+        {
+            // Zatvaranje ostaje, briše se samo rezervacija.
+            await slots.SetAsync(tx, slotKey, cell.Value with { OrderId = null, DroneId = null, Attempt = null },
+                LockTimeout, cancellationToken);
+        }
+        else if (held)
+        {
+            // Slobodan i otvoren par nema red (db.md 6).
+            await slots.TryRemoveAsync(tx, slotKey, LockTimeout, cancellationToken);
+        }
+
+        if (!release.HasValue || held)
+            await tx.CommitAsync();
+
+        _logger.LogInformation(
+            "Release {OrderId}, pokušaj {Attempt}, sektor {SectorId}, slot {Slot}: {Outcome}, bila rezervacija: {Held}, ponovljen: {Repeated}",
+            orderId, attempt, sectorId, slot, SlotReleaseOutcome.Ok, held, release.HasValue);
+        return new SlotReleaseResult { Outcome = SlotReleaseOutcome.Ok };
+    }
 
     public Task<ConfirmEntryResult> ConfirmEntryAsync(string orderId, string sectorId, long slot,
         CancellationToken cancellationToken) =>
