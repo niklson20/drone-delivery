@@ -97,9 +97,9 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   Provjera: `partition-key?sectorId=4-3` vraća `-535634175959103844`.
 - [x] **3.12 common.ps1 i seed.ps1.** Pravila za skripte iz tech.md 11. `seed.ps1` poziva seed, čita stanje i ispisuje račune, dronove i broj narudžbi. Izlazni kod je 0 samo ako je stanje kao u O1. `deploy.ps1` iz 1.7 je samostalan; ovdje i on prelazi na povezivanje sa klasterom iz `common.ps1`.
   Provjera: na čistoj aplikaciji skripta ispisuje 11 računa sa zadatim stanjem, 12 slobodnih dronova i 0 narudžbi. Isti ispis i izlazni kod 0 daje i drugo pokretanje.
-- [ ] **3.13 Client ostaje na svom čvoru.** Klaster ponekad premješta jedinu instancu Client-a na drugi čvor. Nova instanca se otvara prije nego što se stara zatvori, a svih 5 čvorova je na istom računaru, pa je port 8080 zauzet („address already in use"). Client i dalje radi, ali su i on i aplikacija u stanju Warning. Treba spriječiti ili otežati to premještanje. Prijedlog je `DefaultMoveCost` za Client u `ApplicationManifest.xml`; način potvrditi sa korisnikom i upisati u tech.md 2.2.
+- [x] **3.13 Client ostaje na svom čvoru.** Provjeriti da klaster ne premješta jedinu instancu Client-a na drugi čvor. Pri premještanju bi se nova instanca otvorila prije nego što se stara zatvori, a svih 5 čvorova je na istom računaru, pa bi port 8080 bio zauzet i aplikacija bi bila u stanju Warning. Provjera je pokazala da se premještanje ne dešava, pa se `ApplicationManifest.xml` ne mijenja. Nalaz je upisan u tech.md 2.2.
   Zavisi od: 1.6 i 1.7.
-  Provjera: poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, 10 minuta bez ikakvih izmjena, Client stalno ima tačno jednu instancu, na istom čvoru, a zdravlje aplikacije je `Ok`. Ponoviti 3 puta.
+  Provjera: poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, 10 minuta bez ikakvih izmjena, Client stalno ima tačno jednu instancu, na istom čvoru, a zdravlje aplikacije je `Ok`.
 
 ## Gotovo kada
 

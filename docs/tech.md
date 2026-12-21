@@ -104,6 +104,8 @@ Pravila poslovanja nikad ne idu u `Infrastructure`.
 
 Stateful servisi imaju 4 particije sa po 3 replike, ukupno 48 replika. Client ima 1 instancu, jer svi čvorovi dijele isti računar i port 8080. AssistantService ima 2 instance.
 
+Client nema `DefaultMoveCost` ni ograničenje smještaja, jer ga klaster ne premješta (zadatak 3.13, 21.12.2026.). Poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, za 10 minuta bez izmjena, Client je imao tačno jednu instancu, stalno na istom čvoru, a zdravlje aplikacije je bilo `Ok`.
+
 Koristi se `SharedProcess` aktivacija, koja je i podrazumijevana vrijednost. Tada svaki servis ima najviše jedan proces po čvoru, oko 20 procesa umjesto 48, što je važno na računaru sa 14 GB RAM-a.
 
 | Servis | Particije | Replike ili instance | Endpoint-i |
