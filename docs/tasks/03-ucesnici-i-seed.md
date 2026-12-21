@@ -85,8 +85,9 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   - ConfirmEntry vraća Open, Closed i NotReserved u odgovarajućim slučajevima
   - Release reda sa ClosureId ostavlja zatvaranje
   - GetClosures vraća zatvaranja sektora od najnovijeg
-- [ ] **3.9 Trka rezervacije i zatvaranja.** Bar 200 puta istovremeno Reserve i CloseSector nad parom koji još nema red, svaki put za drugi sektor ili tekući slot.
+- [x] **3.9 Trka rezervacije i zatvaranja.** Bar 200 puta istovremeno Reserve i CloseSector nad parom koji još nema red, svaki put za drugi sektor ili tekući slot.
   Provjera (int.): svaki put je ili Reserve vratio Closed, ili postoji obavještenje u `stormOutbox` za tu narudžbu. Nijednom nisu oba uspjela bez obavještenja.
+  Poziv koji baci izuzetak ima nepoznat ishod (tech.md 4). Zato se ne ponavlja: ponovljen CloseSector vratio bi Existing, a ponovljen Reserve SlotStarted. Takva trka se ne broji u 200, a njen ishod se provjerava kroz stanje na kraju: zatvoren red sa rezervacijom te narudžbe mora imati obavještenje. Test ispisuje svaku takvu trku sa tipom izuzetka.
 
 ### Client i skripte
 
@@ -96,6 +97,9 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   Provjera: `partition-key?sectorId=4-3` vraća `-535634175959103844`.
 - [ ] **3.12 common.ps1 i seed.ps1.** Pravila za skripte iz tech.md 11. `seed.ps1` poziva seed, čita stanje i ispisuje račune, dronove i broj narudžbi. Izlazni kod je 0 samo ako je stanje kao u O1. `deploy.ps1` iz 1.7 je samostalan; ovdje i on prelazi na povezivanje sa klasterom iz `common.ps1`.
   Provjera: na čistoj aplikaciji skripta ispisuje 11 računa sa zadatim stanjem, 12 slobodnih dronova i 0 narudžbi. Isti ispis i izlazni kod 0 daje i drugo pokretanje.
+- [ ] **3.13 Client ostaje na svom čvoru.** Klaster ponekad premješta jedinu instancu Client-a na drugi čvor. Nova instanca se otvara prije nego što se stara zatvori, a svih 5 čvorova je na istom računaru, pa je port 8080 zauzet („address already in use"). Client i dalje radi, ali su i on i aplikacija u stanju Warning. Treba spriječiti ili otežati to premještanje. Prijedlog je `DefaultMoveCost` za Client u `ApplicationManifest.xml`; način potvrditi sa korisnikom i upisati u tech.md 2.2.
+  Zavisi od: 1.6 i 1.7.
+  Provjera: poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, 10 minuta bez ikakvih izmjena, Client stalno ima tačno jednu instancu, na istom čvoru, a zdravlje aplikacije je `Ok`. Ponoviti 3 puta.
 
 ## Gotovo kada
 

@@ -88,10 +88,11 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.6 | Dodjela i oslobađanje | 3.5 | da | [x] |
 | 3.7 | Reserve i Release | 3.1 | da | [x] |
 | 3.8 | CloseSector, ConfirmEntry, GetClosures | 3.7 | da | [x] |
-| 3.9 | Trka rezervacije i zatvaranja | 3.8 | da | [ ] |
+| 3.9 | Trka rezervacije i zatvaranja | 3.8 | da | [x] |
 | 3.10 | Snimci svih particija | 3.2, 3.5, 3.7, 2.8a | da | [ ] |
 | 3.11 | Admin rute | 3.10 | da | [ ] |
 | 3.12 | common.ps1 i seed.ps1 | 3.11 | da | [ ] |
+| 3.13 | Client ostaje na svom čvoru | 1.6, 1.7 | da | [ ] |
 | 4.1 | SagaDecider | 2.6, 2.7 | ne | [ ] |
 | 4.2 | SagaRunner | 4.1 | ne | [ ] |
 | 4.3 | Orkestrator | 4.2, 3.11 | da | [ ] |
@@ -143,7 +144,7 @@ Jedan redoslijed koji poštuje sve zavisnosti iz tabele iznad. Obavezne su samo 
 | --- | --- |
 | 1 | 1.1 → 1.2 → 1.3 → 1.7 → 1.4 → 1.5 → 1.6 → 1.8 → 1.9 |
 | 2 | 2.1 → 2.2 → 2.3 → 2.4 → 2.5 → 2.6 → 2.7 → 2.8a → 2.8b → 2.8c |
-| 3 | 3.1 → 3.2 → 3.3a → 3.3b → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 |
+| 3 | 3.1 → 3.2 → 3.3a → 3.3b → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 → 3.13 |
 | 4 | 4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → 4.7 |
 | 5 | 5.1 → 5.3 → 5.4 → 5.2 → 5.5 → 5.6 → 5.7 → 5.8 |
 | 6 | 6.1 → 6.2 → 6.3 → 6.4 → 6.5 → 6.6 → 6.7 → 6.9 → 6.8 |
