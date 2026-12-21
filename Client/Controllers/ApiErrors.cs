@@ -1,0 +1,32 @@
+using Microsoft.AspNetCore.Mvc;
+
+namespace Client.Controllers;
+
+/// <summary>Odgovori sa greškom za rute sesije i narudžbi (tech.md 3); tijelo je uvijek <see cref="ApiError"/>.</summary>
+internal static class ApiErrors
+{
+    public static ObjectResult Unauthorized() =>
+        new(new ApiError("unauthorized", "Izaberite korisnika.")) { StatusCode = StatusCodes.Status401Unauthorized };
+
+    public static ObjectResult InvalidUser() =>
+        new(new ApiError("invalid_user", "Korisnik mora biti od user0 do user10.")) { StatusCode = StatusCodes.Status400BadRequest };
+
+    public static ObjectResult InvalidDestination() =>
+        new(new ApiError("invalid_destination", "Odredište mora biti sektor mreže, sa x i y od 0 do 9, a ne sektor baze."))
+            { StatusCode = StatusCodes.Status400BadRequest };
+
+    public static ObjectResult InvalidKey() =>
+        new(new ApiError("invalid_key", "Idempotency-Key mora imati od 1 do 64 znaka iz A–Z, a–z, 0–9, _ i -."))
+            { StatusCode = StatusCodes.Status400BadRequest };
+
+    public static ObjectResult KeyConflict() =>
+        new(new ApiError("key_conflict", "Ovaj ključ je već iskorišćen za narudžbu sa drugim odredištem."))
+            { StatusCode = StatusCodes.Status409Conflict };
+
+    public static ObjectResult NotFound() =>
+        new(new ApiError("not_found", "Narudžba nije pronađena.")) { StatusCode = StatusCodes.Status404NotFound };
+
+    public static ObjectResult Unavailable() =>
+        new(new ApiError("unavailable", "Servis trenutno nije dostupan. Pokušajte ponovo."))
+            { StatusCode = StatusCodes.Status503ServiceUnavailable };
+}

@@ -209,6 +209,8 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
     private static SagaView ToView(Saga saga, bool cancelRequested) => new()
     {
         OrderId = saga.OrderId,
+        DestX = saga.DestX,
+        DestY = saga.DestY,
         State = saga.State,
         Attempt = saga.Attempt,
         DepartureSlot = saga.DepartureSlot,
@@ -218,6 +220,7 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         StopReason = saga.StopReason,
         StormClosureId = saga.StormClosureId,
         CancelRequested = cancelRequested,
+        CreatedAt = saga.CreatedAt,
     };
 
     /// <summary>

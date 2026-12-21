@@ -88,6 +88,10 @@ public sealed record SagaView
 {
     [DataMember] public required string OrderId { get; init; }
 
+    [DataMember] public int DestX { get; init; }
+
+    [DataMember] public int DestY { get; init; }
+
     [DataMember] public SagaState State { get; init; }
 
     /// <summary>Tekući pokušaj rezervacije.</summary>
@@ -109,6 +113,9 @@ public sealed record SagaView
 
     /// <summary>Da li postoji signal otkazivanja.</summary>
     [DataMember] public bool CancelRequested { get; init; }
+
+    /// <summary>Kada je saga zapisana; Client ga prikazuje dok narudžba ne postoji u OrderService-u (tech.md 3).</summary>
+    [DataMember] public DateTime CreatedAt { get; init; }
 }
 
 /// <summary>

@@ -55,7 +55,7 @@ Redoslijed i paralelan rad:
     - poslije isporuke dron je Returning sa FreeAtSlot = s0 + 2d i slobodan je na početku tog slota
     - u `droneOutbox` je bio događaj Delivered, koji je obrisan kada ga je orkestrator potvrdio. Snimak DroneService-a zato nosi i `droneOutbox` (db.md 11); test provjerava da je let Delivered, jer je događaj upisan u istoj transakciji, i da događaja poslije toga nema u snimku (odluka uz 4.4, 21.12.2026.)
   - (int.) Dron Returning sa FreeAtSlot ≤ tekući slot može se dodijeliti i prije nego što ga FinishReturn oslobodi (prebačeno iz 3.6).
-- [ ] **4.5 Sesija i API.** Rute za sesiju i narudžbe iz tech.md 3, sa provjerom unosa, kodovima grešaka i čitanjem statusa iz OrderService-a ili sage. Tekst stanja (`statusText`) i razloga je već u `Domain.Reasons` (zadatak 3.2), a OrderService ga upisuje u `OrderView` (tech.md 2.1 i 3).
+- [x] **4.5 Sesija i API.** Rute za sesiju i narudžbe iz tech.md 3, sa provjerom unosa, kodovima grešaka i čitanjem statusa iz OrderService-a ili sage. Tekst stanja (`statusText`) i razloga je već u `Domain.Reasons` (zadatak 3.2), a OrderService ga upisuje u `OrderView` (tech.md 2.1 i 3).
   Zavisi od: 4.3.
   Provjera (int., preko HTTP-a):
   - bez kolačića 401, a za nepoznatog korisnika 400
@@ -64,7 +64,8 @@ Redoslijed i paralelan rad:
   - prva narudžba daje 202 sa `Location` i `{ orderId }`, a isti ključ ponovo daje 202 sa istim orderId
   - isti ključ sa drugim odredištem daje 409 `key_conflict`
   - GET odmah poslije 202 vraća 200, nikad 404
-  - user2 za narudžbu korisnika user1 dobija 404
+  - drugi korisnik za tuđu narudžbu dobija 404
+  - Client prima samo user0–user10, pa HTTP testovi naručuju kao user0: narudžba mu je uvijek odbijena (100 centi, a cijena je bar 330), pa ne uzima ni dron ni slotove i ne ometa ostale testove; čita user1 (odluka uz 4.5, 21.12.2026.)
 - [ ] **4.6 Forma.** Stranica iz tech.md 3: izbor korisnika, odredište, skriveni ključ, lista narudžbi koja se osvježava svake sekunde.
   Zavisi od: 4.5.
   Provjera, ručno u pregledaču, zapisati ishod u ovom zadatku:
