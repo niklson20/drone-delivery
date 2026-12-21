@@ -44,7 +44,7 @@ Redoslijed i paralelan rad:
   - 100 istovremenih Start iste narudžbe daje jedan red u `sagas` i jedan u `activeSagas`.
   - NotifyFlight poslat dva puta daje jedan signal. Za sagu koja je Done vraća Ignored.
   - GetSaga sa drugim korisnikom vraća null.
-- [ ] **4.4 Let u DroneService-u.** TakeOff, petlja iz tech.md 6.3 (letovi, povratak, `droneOutbox`), Deliver i FinishReturn. Odluka leta je u `Domain/Flight/FlightDecider`.
+- [x] **4.4 Let u DroneService-u.** TakeOff, petlja iz tech.md 6.3 (letovi, povratak, `droneOutbox`), Deliver i FinishReturn. Odluka leta je u `Domain/Flight/FlightDecider`.
   Zavisi od: cjelina 3; slanje iz `droneOutbox` traži `NotifyFlightAsync` iz 4.3.
   Provjera:
   - (`Tests`) FlightDecider: sektori se provjeravaju redom, svaki za slot s0 + k − 1. Poslije propuštena 2 slota oba sektora se provjeravaju u istom otkucaju. Isporuka je tek kada su svi sektori u `Visited` i tekući slot ≥ s0 + d.
@@ -53,7 +53,7 @@ Redoslijed i paralelan rad:
   - (int.) Let pokrenut direktnim pozivima (Assign, Reserve svih parova, TakeOff u prozoru):
     - `Visited` je jednak ruti, sa slotovima s0 + k − 1
     - poslije isporuke dron je Returning sa FreeAtSlot = s0 + 2d i slobodan je na početku tog slota
-    - u `droneOutbox` je bio događaj Delivered, koji je obrisan kada ga je orkestrator potvrdio
+    - u `droneOutbox` je bio događaj Delivered, koji je obrisan kada ga je orkestrator potvrdio. Snimak DroneService-a zato nosi i `droneOutbox` (db.md 11); test provjerava da je let Delivered, jer je događaj upisan u istoj transakciji, i da događaja poslije toga nema u snimku (odluka uz 4.4, 21.12.2026.)
   - (int.) Dron Returning sa FreeAtSlot ≤ tekući slot može se dodijeliti i prije nego što ga FinishReturn oslobodi (prebačeno iz 3.6).
 - [ ] **4.5 Sesija i API.** Rute za sesiju i narudžbe iz tech.md 3, sa provjerom unosa, kodovima grešaka i čitanjem statusa iz OrderService-a ili sage. Tekst stanja (`statusText`) i razloga je već u `Domain.Reasons` (zadatak 3.2), a OrderService ga upisuje u `OrderView` (tech.md 2.1 i 3).
   Zavisi od: 4.3.

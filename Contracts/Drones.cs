@@ -83,4 +83,7 @@ public sealed record DroneServiceSnapshot
     [DataMember] public required Assignment[] Assignments { get; init; }
 
     [DataMember] public required Flight[] Flights { get; init; }
+
+    /// <summary>Redovi iz <c>droneOutbox</c>; služe provjerama i ne ulaze u <c>SystemSnapshot</c> (db.md 11).</summary>
+    [DataMember] public required DroneEvent[] DroneOutbox { get; init; }
 }

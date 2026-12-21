@@ -245,7 +245,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | | `ReleaseAsync(orderId)` | Ok, NotAllowed |
 | | `TakeOffAsync(TakeOffRequest)`: OrderId, Route, DepartureSlot | Ok, TooLate, NotAssigned |
 | | `AbortAsync(orderId, closureId)` | Aborted (k, FreeAtSlot), AlreadyDelivered, NotFound |
-| | `GetSnapshotAsync()` | dronovi, dodjele, letovi |
+| | `GetSnapshotAsync()` | dronovi, dodjele, letovi i neposlati događaji iz `droneOutbox` (db.md 11) |
 | `IAirspaceService`, `ForSector(sectorId)` | `ReserveAsync(ReserveRequest)`: OrderId, DroneId, Attempt, SectorId, Slot | Reserved, Taken, Closed (closureId), AlreadyReleased, SlotStarted |
 | | `ReleaseAsync(orderId, attempt, sectorId, slot)` | Ok |
 | | `ConfirmEntryAsync(orderId, sectorId, slot)` | Open, Closed (closureId), NotReserved |
@@ -437,7 +437,7 @@ DroneService na početku svakog slota, za svaki let:
 Ishodi ConfirmEntry u petlji:
 
 - Open: EnterSector.
-- Closed: Abort (cjelina 6).
+- Closed: Abort (cjelina 6). Do zadatka 6.3 let ostaje kakav jeste, bez upisa sektora u `Visited`, a petlja upisuje upozorenje u log i provjerava ponovo u sljedećem otkucaju (odluka uz 4.4, 21.12.2026.).
 - NotReserved: greška u kodu. Let ostaje kakav jeste i greška se upisuje u log (5.5).
 
 Poziv koji ne uspije ponavlja se u sljedećem otkucaju, bez posebnog razmaka. To je dozvoljeno ponavljanje iz T6, kao i kod outbox petlji. Svaki let je u svojoj transakciji, pa jedan neuspješan let ne zadržava ostale.
