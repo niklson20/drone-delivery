@@ -28,7 +28,7 @@ Redoslijed i paralelan rad:
   - **Nemogući ishodi** (NotReserved prije polijetanja, NotProcessing kod naplate) ne mijenjaju sagu.
   - **Isporuka:** signal Delivered vodi u SetStatus isporučena, pa u Done.
   - Svaki prelaz koji `Apply` napravi dozvoljava `SagaTransitions`.
-- [ ] **4.2 SagaRunner.** `Domain/Saga/SagaRunner`, `ISagaStore` i `ISagaParticipants` po tech.md 5.5.
+- [x] **4.2 SagaRunner.** `Domain/Saga/SagaRunner`, `ISagaStore` i `ISagaParticipants` po tech.md 5.5.
   Zavisi od: 4.1.
   Provjera (`Tests`):
   - Stanje sage je upisano prije svakog poziva servisu: lažni store bilježi redoslijed upisa i poziva.

@@ -86,7 +86,7 @@ Zavisnosti idu samo u jednom smjeru:
 | zapisi | svi zapisi iz db.md 4–7 i njihovi enumi |
 | `SystemSnapshot`, `InvariantChecker`, `Violation` | checker iz db.md 11 |
 | enumi ishoda | ishodi svih metoda iz poglavlja 4 (npr. `ReserveOutcome`), jer ih koriste i `SagaDecider` i checker |
-| `Saga/` | `SagaDecider`, `SagaRunner`, `ISagaStore`, `ISagaParticipants` (5.5) |
+| `Saga/` | `SagaDecider`, `SagaRunner`, `ISagaStore`, `ISagaParticipants`, `ISagaLog` (5.5) |
 | `Flight/` | `FlightDecider` (6.3) |
 
 Lažni sat (`FakeSlotClock`) je u `Tests`, jer ga produkcijski kod nikad ne koristi.
@@ -365,16 +365,17 @@ Odluke sage su čista funkcija, a izvršavanje je odvojeno od Reliable Collectio
 | `SagaRunner` | `Domain` | raspoređuje sage (najviše 16, jedan zadatak po sagi), čuva stanje prije poziva, poziva servise, ponavlja nepoznat ishod i bilježi ishod |
 | `ISagaStore` | interfejs u `Domain`, implementacija u orkestratoru | čitanje aktivnih saga i signala, upis sage, atomičan početak polijetanja (6.2), završetak (Done, brisanje iz `activeSagas` i `signals`) |
 | `ISagaParticipants` | interfejs u `Domain`, implementacija u orkestratoru | pozivi učesnika; implementacija pravi proksi preko `Infrastructure.Proxies` i vraća rezultate iz `Contracts` |
+| `ISagaLog` | interfejs u `Domain`, implementacija u orkestratoru | log petlje: upisano stanje, nepoznat ishod (upozorenje, od 20. uzastopnog neuspjeha greška), nemoguć ishod (greška); implementacija piše strukturirane `ILogger` pozive (10), jer `Domain` nema pakete |
 
 **Namjera je stanje sage.** Svaki poziv servisu određen je stanjem sage, a `SagaRunner` upisuje to stanje prije poziva. Kod rezervacije svi parovi pokušaja upisuju se kao Pending prije prvog Reserve. Nova primarna replika zato iz stanja zna koji poziv treba ponoviti.
 
 **Jedan korak može imati više poziva**, ako je svaki idempotentan: Assigning poziva SetStatus u obradi pa Assign, a TakingOff poziva ConfirmEntry za sve parove, zatim TakeOff, pa SetStatus u letu. Poslije pada se ponavljaju svi pozivi tog koraka. Zato ConfirmEntry Closed u TakingOff ne kompenzuje odmah, nego prvo provjeri pivot preko Release drona (6.2).
 
-**Odluke i pozivi u kodu.** `Next` i `Apply` vraćaju `SagaDecision`: `Wait` (do trenutka ili do signala), `Save` (upiši novo stanje), `Call` (pozovi učesnika), `BeginTakeoff` (6.2), `Finish` (upiši Done i obriši iz `activeSagas` i `signals`, u jednoj transakciji) ili `Unexpected` (nemogući ishod: saga se ne mijenja, greška ide u log). Kada `Apply` vrati `Call`, to je sljedeći poziv istog koraka, a saga ostaje kakva je bila. Pozivi su zapisi u `Domain/Saga/SagaCalls.cs` (npr. `ReserveCall`) i nose sve argumente, pa ponovljen poziv šalje iste vrijednosti. Ishod je `SagaCallResult`: vrijednost enuma ishoda te metode i, uz nju, droneId ili closureId. `ISagaParticipants` ih prevodi u zahtjeve iz `Contracts`. Ovi zapisi i `SagaDecision` su izuzetak od pravila `[DataContract]`: postoje samo u memoriji petlje, ne upisuju se u Reliable Collections i ne šalju se preko remoting-a, kao `SystemSnapshot` (db.md 11).
+**Odluke i pozivi u kodu.** `Next` i `Apply` vraćaju `SagaDecision`: `Wait` (do trenutka ili do signala), `Save` (upiši novo stanje), `Call` (pozovi učesnika), `BeginTakeoff` (6.2), `Finish` (upiši Done i obriši iz `activeSagas` i `signals`, u jednoj transakciji) ili `Unexpected` (nemogući ishod: saga se ne mijenja, greška ide u log). Kada `Apply` vrati `Call`, to je sljedeći poziv istog koraka, a saga ostaje kakva je bila. Pozivi su zapisi u `Domain/Saga/SagaCalls.cs` (npr. `ReserveCall`) i nose sve argumente, pa ponovljen poziv šalje iste vrijednosti. Ishod je `SagaCallResult`: vrijednost enuma ishoda te metode i, uz nju, droneId ili closureId. `ISagaParticipants` ih prevodi u zahtjeve iz `Contracts`. Ovi zapisi, `SagaDecision` i `SagaWithSignals` (saga sa signalima, kako je vraća `ISagaStore`) su izuzetak od pravila `[DataContract]`: postoje samo u memoriji petlje, ne upisuju se u Reliable Collections i ne šalju se preko remoting-a, kao `SystemSnapshot` (db.md 11).
 
-**Nepoznat ishod.** Svaki izuzetak iz poziva učesnika ili iz sopstvene transakcije znači nepoznat ishod. Saga ostaje u istom stanju, a isti korak se ponavlja poslije 200 ms, zatim 400 ms, 800 ms, 1,6 s i 2 s, uz slučajni pomak od ±20 %. Razmak se čuva samo u memoriji, pa nova primarna replika počinje odmah. Poslije 20 uzastopnih neuspjeha istog koraka svaki sljedeći se upisuje u log kao greška, ali se ponavljanje nastavlja.
+**Nepoznat ishod.** Svaki izuzetak iz poziva učesnika ili iz sopstvene transakcije znači nepoznat ishod. Saga ostaje u istom stanju, a isti korak se ponavlja poslije 200 ms, zatim 400 ms, 800 ms, 1,6 s i 2 s, uz slučajni pomak od ±20 %. Razmak se čuva samo u memoriji, pa nova primarna replika počinje odmah. Od 20. uzastopnog neuspjeha istog koraka svaki neuspjeh se upisuje u log kao greška, a ranije kao upozorenje; ponavljanje se nastavlja. Ponavlja se cijeli korak, ispočetka iz upisanog stanja sage, a ne samo poziv koji nije uspio: u TakingOff to su ponovo ConfirmEntry za sve parove, pa TakeOff. To je isto ono što radi nova primarna replika (5.4), a svi pozivi koraka su idempotentni.
 
-**Greška u kodu ne nestaje u kompenzaciji.** Ishod koji u ispravnom toku nije moguć (Charge vrati NotProcessing, ConfirmEntry prije polijetanja vrati NotReserved) ne pomjera sagu. Upisuje se u log kao greška, a checker poslije prijavljuje da rezultat nije konačan.
+**Greška u kodu ne nestaje u kompenzaciji.** Ishod koji u ispravnom toku nije moguć (Charge vrati NotProcessing, ConfirmEntry prije polijetanja vrati NotReserved) ne pomjera sagu. Upisuje se u log kao greška, a checker poslije prijavljuje da rezultat nije konačan. Korak se ponavlja sa istim razmakom kao poslije nepoznatog ishoda, a svako ponavljanje sa istim ishodom ponovo se upisuje kao greška.
 
 **Buđenje.** Start i svaki upisan signal bude petlju odmah, bez čekanja na otkucaj od 200 ms.
 
