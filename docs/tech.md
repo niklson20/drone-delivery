@@ -230,7 +230,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | | `RequestCancelAsync(orderId, userId, idempotencyKey)` | Accepted, NotFound, TooLate, AlreadyFinished |
 | | `NotifyStormAsync(StormNotice)`, `NotifyFlightAsync(DroneEvent)` | Recorded, Ignored |
 | | `GetSagaForAdminAsync(orderId)` | `SagaView` ili null; bez provjere vlasnika, samo za admin rute |
-| | `GetSnapshotAsync()` | sage i broj aktivnih |
+| | `GetSnapshotAsync()` | sage, broj i ključevi aktivnih, i redovi iz `signals` (db.md 11) |
 | `ISagaQueries`, isti servis | `GetSagaAsync(orderId, userId)` | `SagaView` ili null za tuđu i nepostojeću |
 | `IOrderService`, `ForAccount(userId)` | `SeedAccountAsync(userId, cents)` | Ok |
 | | `CreateAndHoldAsync(CreateOrderRequest)`: OrderId, UserId, DestX, DestY, PriceCents, ForceReject | Held, NoFunds, TestFailure, AlreadyFinished |
@@ -682,7 +682,7 @@ Promjena SlotSeconds traži čistu instalaciju aplikacije, jer stari brojevi slo
 
 Vrijednosti zaglavlja: `X-Fail-Step` je cijeli broj od 1 do 4, `X-Reserve-Delay-Ms` od 0 do 10000, a `X-Departure-Delay-Slots` od 0 do 10. Druga vrijednost u testnom režimu daje 400 `invalid_test_header`.
 
-Testni režim se provjerava na dva mjesta. Client zanemaruje zaglavlja kada je TestMode isključen, a orkestrator zanemaruje FailStep i ReserveDelayMs kada je kod njega isključen. AirspaceService odbija pauzu sa NotTestMode.
+Testni režim se provjerava na dva mjesta. Client zanemaruje zaglavlja kada je TestMode isključen, a orkestrator zanemaruje FailStep, ReserveDelayMs i DepartureDelaySlots kada je kod njega isključen. AirspaceService odbija pauzu sa NotTestMode.
 
 ## 10. Invarijante, metrike i logovi
 

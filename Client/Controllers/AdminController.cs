@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Admin rute za skripte (tech.md 3): seed, stanje sistema i ključ particije. Nemaju sesiju,
+/// Admin rute za skripte (tech.md 3): seed, stanje sistema, ključ particije i saga. Nemaju sesiju,
 /// jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
 /// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
 /// </summary>
@@ -85,7 +85,6 @@ public sealed class AdminController : ControllerBase
                 .ThenBy(s => s.SectorId, StringComparer.Ordinal)
                 .ToArray(),
             OrderCount = snapshot.Orders.Length,
-            // Do cjeline 4 orkestrator ne postoji, pa SnapshotCollector vraća 0 (zadatak 3.11).
             ActiveSagaCount = snapshot.ActiveSagaCount,
         });
     }
@@ -99,6 +98,34 @@ public sealed class AdminController : ControllerBase
 
         return Ok(new PartitionKeyResponse(PartitionKeyHelper.ForSector(Keys.SectorId(sector))));
     }
+
+    /// <summary>
+    /// <c>SagaView</c> bez provjere vlasnika, za skripte (tech.md 3). orderId koji nije u obliku iz db.md 3
+    /// ne može imati sagu, pa daje 404 kao i nepostojeća saga.
+    /// </summary>
+    [HttpGet("sagas/{orderId}")]
+    public async Task<IActionResult> Saga(string orderId, CancellationToken cancellationToken)
+    {
+        if (!Keys.IsValidOrderId(orderId))
+            return NotFoundError();
+
+        SagaView? saga;
+        try
+        {
+            saga = await _proxies.Orchestrator<IDeliveryOrchestrator>(PartitionKeyHelper.ForOrder(orderId))
+                .GetSagaForAdminAsync(orderId, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Čitanje sage {OrderId} nije uspjelo", orderId);
+            return Unavailable();
+        }
+
+        return saga is null ? NotFoundError() : Ok(saga);
+    }
+
+    private NotFoundObjectResult NotFoundError() =>
+        NotFound(new ApiError("not_found", "Narudžba nije pronađena."));
 
     private ObjectResult Unavailable() =>
         StatusCode(StatusCodes.Status503ServiceUnavailable,

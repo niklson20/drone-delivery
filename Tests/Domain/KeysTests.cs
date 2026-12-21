@@ -158,4 +158,23 @@ public sealed class KeysTests
         Assert.Equal(orderId + "|flight|Delivered", Keys.DeliveredSignalKey(orderId));
         Assert.Equal(orderId + "|flight|Aborted", Keys.AbortedSignalKey(orderId));
     }
+
+    /// <summary>Orkestrator signale jedne sage nalazi po ključu (zadatak 4.3).</summary>
+    [Fact]
+    [Trait("Zadatak", "4.3")]
+    public void SignalKeysBelongOnlyToTheirOrder()
+    {
+        var orderId = Keys.OrderId("user1", "key-1");
+        var other = Keys.OrderId("user2", "key-1");
+        var closureId = Keys.ClosureId(Guid.NewGuid());
+
+        Assert.True(Keys.IsSignalKeyOf(Keys.CancelSignalKey(orderId), orderId));
+        Assert.True(Keys.IsSignalKeyOf(Keys.StormSignalKey(orderId, closureId), orderId));
+        Assert.True(Keys.IsSignalKeyOf(Keys.DeliveredSignalKey(orderId), orderId));
+        Assert.True(Keys.IsSignalKeyOf(Keys.AbortedSignalKey(orderId), orderId));
+
+        Assert.False(Keys.IsSignalKeyOf(Keys.CancelSignalKey(other), orderId));
+        Assert.False(Keys.IsSignalKeyOf(orderId, orderId));
+        Assert.False(Keys.IsSignalKeyOf(orderId + "x|cancel", orderId));
+    }
 }

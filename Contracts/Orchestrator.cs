@@ -39,6 +39,12 @@ public interface ISagaQueries : IService
 [DataContract]
 public sealed record StartRequest
 {
+    /// <summary>Najveća vrijednost <c>X-Reserve-Delay-Ms</c> (tech.md 9).</summary>
+    public const int MaxReserveDelayMs = 10_000;
+
+    /// <summary>Najveća vrijednost <c>X-Departure-Delay-Slots</c> (tech.md 9).</summary>
+    public const int MaxDepartureDelaySlots = 10;
+
     [DataMember] public required string OrderId { get; init; }
 
     [DataMember] public required string UserId { get; init; }
@@ -105,7 +111,11 @@ public sealed record SagaView
     [DataMember] public bool CancelRequested { get; init; }
 }
 
-/// <summary>Snimak jedne particije orkestratora: sve sage i broj aktivnih (db.md 11).</summary>
+/// <summary>
+/// Snimak jedne particije orkestratora: sve sage, broj aktivnih, ključevi iz <c>activeSagas</c> i redovi
+/// iz <c>signals</c> (db.md 11). Ključevi aktivnih saga i signali se ne prenose u <c>SystemSnapshot</c>;
+/// tu su samo da ih integracioni testovi mogu provjeriti.
+/// </summary>
 [DataContract]
 public sealed record OrchestratorSnapshot
 {
@@ -113,4 +123,21 @@ public sealed record OrchestratorSnapshot
 
     /// <summary>Broj redova u <c>activeSagas</c>.</summary>
     [DataMember] public int ActiveSagaCount { get; init; }
+
+    /// <summary>orderId svih redova u <c>activeSagas</c>.</summary>
+    [DataMember] public required string[] ActiveSagaIds { get; init; }
+
+    [DataMember] public required SignalEntry[] Signals { get; init; }
+}
+
+/// <summary>
+/// Red iz <c>signals</c> u snimku: ključ iz <c>Keys</c> i nepromijenjen Signal. Signal sam ne sadrži
+/// narudžbu, kao ni ReleaseMark (db.md 6).
+/// </summary>
+[DataContract]
+public sealed record SignalEntry
+{
+    [DataMember] public required string Key { get; init; }
+
+    [DataMember] public required Signal Signal { get; init; }
 }

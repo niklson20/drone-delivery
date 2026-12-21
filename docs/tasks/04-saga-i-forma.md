@@ -37,7 +37,7 @@ Redoslijed i paralelan rad:
   - Istovremeno se izvršava najviše 16 saga, a nijedna saga nema dva zadatka u isto vrijeme.
   - Novi `SagaRunner` nad istim store-om, kao poslije failover-a, nastavlja svaku sagu od posljednjeg upisanog stanja.
   - Upis signala budi petlju odmah, bez čekanja otkucaja.
-- [ ] **4.3 Orkestrator.** `ISagaStore` nad `sagas`, `signals` i `activeSagas`, uključujući atomičan početak polijetanja (db.md 7, tech.md 6.2). `ISagaParticipants` preko `Infrastructure.Proxies`. `StartAsync` (FailStep i ReserveDelayMs samo u testnom režimu), `GetSagaAsync`, `NotifyFlightAsync` i `GetSnapshotAsync`, a `RunAsync` pokreće `SagaRunner`. `/api/admin/state` sada čita i `activeSagaCount`.
+- [x] **4.3 Orkestrator.** `ISagaStore` nad `sagas`, `signals` i `activeSagas`, uključujući atomičan početak polijetanja (db.md 7, tech.md 6.2). `ISagaParticipants` preko `Infrastructure.Proxies`. `StartAsync` (FailStep i ReserveDelayMs samo u testnom režimu), `GetSagaAsync`, `GetSagaForAdminAsync`, `NotifyFlightAsync` i `GetSnapshotAsync`, a `RunAsync` pokreće `SagaRunner`. `/api/admin/state` sada čita i `activeSagaCount`, a ruta GET `/api/admin/sagas/{orderId}` (tech.md 3) vraća `SagaView` za skripte iz 5.7 i 6.8 (odluka uz 4.3, 21.12.2026.).
   Zavisi od: 4.2 i cjelina 3.
   Provjera (int.):
   - Start sa istim ključem vraća Existing, a sa drugim odredištem KeyConflict, bez izmjene sage.

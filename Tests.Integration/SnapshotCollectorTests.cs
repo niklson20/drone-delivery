@@ -7,7 +7,7 @@ namespace Tests.Integration;
 
 /// <summary>
 /// Snimci svih particija (zadatak 3.10): <c>SnapshotCollector</c> spaja snimke OrderService-a,
-/// DroneService-a i AirspaceService-a u jedan <c>SystemSnapshot</c>. Test radi seed kao Client
+/// DroneService-a, AirspaceService-a i, od zadatka 4.3, orkestratora u jedan <c>SystemSnapshot</c>. Test radi seed kao Client
 /// (tech.md 4), pa ne zavisi od toga da li je seed već urađen. Računi testnih korisnika su dozvoljeni.
 /// Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
 /// </summary>
@@ -32,6 +32,7 @@ public sealed class SnapshotCollectorTests
     }
 
     [Fact]
+    [Trait("Zadatak", "4.3")]
     public async Task SnapshotHasAllSeedAccountsAnd12DronesWithoutDuplicates()
     {
         await SeedAsync();
@@ -60,9 +61,10 @@ public sealed class SnapshotCollectorTests
         AssertUnique("releases", snapshot.Releases.Select(r => r.Key));
         AssertUnique("closures", snapshot.Closures.Select(c => c.ClosureId));
 
-        // Do cjeline 4 snimak nema orkestrator.
-        Assert.Empty(snapshot.Sagas);
-        Assert.Equal(0, snapshot.ActiveSagaCount);
+        // Od zadatka 4.3 snimak uključuje i orkestrator, sa sagama drugih testova. Snimak nije atomski,
+        // pa se broj aktivnih saga poredi samo sa brojem saga.
+        AssertUnique("sagas", snapshot.Sagas.Select(s => s.OrderId));
+        Assert.InRange(snapshot.ActiveSagaCount, 0, snapshot.Sagas.Length);
         Assert.InRange(snapshot.CurrentSlot, slotBefore, slotAfter);
     }
 

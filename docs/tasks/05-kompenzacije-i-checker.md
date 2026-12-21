@@ -29,6 +29,7 @@ Redoslijed i paralelan rad:
   - NotAllowed u kompenzaciji ne pomjera sagu.
   - Signal koji stigne tokom kompenzacije ne mijenja StopStatus ni StopReason.
   - Svaka saga koja dođe do Done ima StopStatus i StopReason koje `Reasons` dozvoljava (prd.md 5.5).
+  - Napomena iz 4.3: integracioni testovi `HundredConcurrentStartsGiveOneSagaAndOneActiveSaga` i `NotifyFlightTwiceGivesOneSignal` (`OrchestratorTests`) drže sagu aktivnom sa `FailStep` 2, koja do 5.1 čeka u Compensating. Poslije 5.1 ta saga brzo dolazi do Done, pa se testovi prilagođavaju da koriste sagu koja duže ostaje aktivna (npr. `X-Reserve-Delay-Ms`), bez dronova zona koje provjerava test iz 3.6 dok saga traje.
 - [ ] **5.2 Konačna stanja na klasteru.** Po jedna narudžba za svaki razlog koji se može izazvati bez oluje.
   Zavisi od: 5.1, 5.3 i 5.4.
   Provjera (int.):

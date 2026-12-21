@@ -105,4 +105,14 @@ public static class Keys
     public static string DeliveredSignalKey(string orderId) => orderId + "|flight|Delivered";
 
     public static string AbortedSignalKey(string orderId) => orderId + "|flight|Aborted";
+
+    /// <summary>Da li ključ iz <c>signals</c> pripada narudžbi: svi ključevi signala počinju sa <c>{orderId}|</c>.</summary>
+    public static bool IsSignalKeyOf(string signalKey, string orderId)
+    {
+        ArgumentNullException.ThrowIfNull(signalKey);
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+        return signalKey.Length > orderId.Length
+               && signalKey[orderId.Length] == '|'
+               && signalKey.StartsWith(orderId, StringComparison.Ordinal);
+    }
 }

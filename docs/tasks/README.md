@@ -95,7 +95,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.13 | Client ostaje na svom čvoru | 1.6, 1.7 | da | [x] |
 | 4.1 | SagaDecider | 2.6, 2.7 | ne | [x] |
 | 4.2 | SagaRunner | 4.1 | ne | [x] |
-| 4.3 | Orkestrator | 4.2, 3.11 | da | [ ] |
+| 4.3 | Orkestrator | 4.2, 3.11 | da | [x] |
 | 4.4 | Let u DroneService-u | 3.6, 3.8, 4.3 | dio | [ ] |
 | 4.5 | Sesija i API | 4.3 | da | [ ] |
 | 4.6 | Forma | 4.5 | da | [ ] |
