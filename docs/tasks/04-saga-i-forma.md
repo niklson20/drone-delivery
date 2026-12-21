@@ -17,14 +17,14 @@ Redoslijed i paralelan rad:
 
 ## Zadaci
 
-- [ ] **4.1 SagaDecider.** `Domain/Saga/SagaDecider`: `Next` i `Apply` (tech.md 5.5) za korake 1–5 i isporuku, po tabeli prelaza iz db.md 7, rezervaciji iz tech.md 5.2 i polijetanju iz 6.2. Kompenzacija se pravi u cjelini 5; do tada saga u Compensating samo čeka.
+- [x] **4.1 SagaDecider.** `Domain/Saga/SagaDecider`: `Next` i `Apply` (tech.md 5.5) za korake 1–5 i isporuku, po tabeli prelaza iz db.md 7, rezervaciji iz tech.md 5.2 i polijetanju iz 6.2. Kompenzacija se pravi u cjelini 5; do tada saga u Compensating samo čeka.
   Zavisi od: cjelina 2.
   Provjera (`Tests`):
   - **Osnovni tok.** Za (4, 3) redoslijed poziva i stanja odgovara redovima 1–6 iz db.md 10.
   - **Rezervacija:** Taken na drugom paru oslobađa prvi par i počinje pokušaj 2 sa s0 + 1. Početak s0 tokom rezervacije počinje novi pokušaj. Tri neuspjela pokušaja daju Compensating sa NoSlot, a FailedAttempts ima 3 stavke sa uzrokom.
   - **FailStep 1–4** se ponaša po tabeli iz tech.md 9, a otkaz koraka 3 ne pokreće novi pokušaj.
   - **Odbijanje u koraku 1:** NoFunds daje Done sa Rejected i InsufficientFunds, bez kompenzacije.
-  - **Polijetanje:** prije s0 Next vraća čekanje do početka s0. Poslije prozora: Compensating sa MissedDeparture, bez poziva TakeOff. TakeOff TooLate: Compensating sa MissedDeparture. ConfirmEntry Closed: Compensating sa Storm.
+  - **Polijetanje:** prije s0 Next vraća čekanje do početka s0. Poslije prozora: Compensating sa MissedDeparture, bez poziva TakeOff. TakeOff TooLate: Compensating sa MissedDeparture. ConfirmEntry Closed: Release drona, pa uz Ok Compensating sa Storm, a uz NotAllowed (pivot pređen prije pada) SetStatus u letu i InFlight (tech.md 6.2).
   - **Nemogući ishodi** (NotReserved prije polijetanja, NotProcessing kod naplate) ne mijenjaju sagu.
   - **Isporuka:** signal Delivered vodi u SetStatus isporučena, pa u Done.
   - Svaki prelaz koji `Apply` napravi dozvoljava `SagaTransitions`.
@@ -49,6 +49,7 @@ Redoslijed i paralelan rad:
   Provjera:
   - (`Tests`) FlightDecider: sektori se provjeravaju redom, svaki za slot s0 + k − 1. Poslije propuštena 2 slota oba sektora se provjeravaju u istom otkucaju. Isporuka je tek kada su svi sektori u `Visited` i tekući slot ≥ s0 + d.
   - (int.) TakeOff poslije prozora vraća TooLate, a dron ostaje Assigned. Ponovljen TakeOff vraća Ok i ne pravi drugi let.
+  - (int.) Release drona poslije polijetanja vraća NotAllowed, i dok je dron InFlight i kada je dodjela Flown (db.md 5, tech.md 6.2; izmjena Release-a urađena uz 4.1).
   - (int.) Let pokrenut direktnim pozivima (Assign, Reserve svih parova, TakeOff u prozoru):
     - `Visited` je jednak ruti, sa slotovima s0 + k − 1
     - poslije isporuke dron je Returning sa FreeAtSlot = s0 + 2d i slobodan je na početku tog slota

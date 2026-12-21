@@ -1,0 +1,380 @@
+namespace Domain;
+
+/// <summary>
+/// Odluke sage kao čiste funkcije (tech.md 5.5, T14). <see cref="Next"/> iz upisanog stanja kaže šta je
+/// sljedeće, a <see cref="Apply"/> iz poznatog ishoda poziva pravi novo stanje, po tabeli prelaza iz
+/// db.md 7. Rezervacija ide po tech.md 5.2, a polijetanje po tech.md 6.2.
+/// <para>
+/// Kompenzacija se dodaje u cjelini 5, a oluja u cjelini 6: do tada saga u Compensating i
+/// StormReturning samo čeka, a signali otkazivanja i oluje se ne čitaju.
+/// </para>
+/// </summary>
+public static class SagaDecider
+{
+    /// <summary>Ukupan broj pokušaja rezervacije (prd.md 5.4).</summary>
+    public const int MaxReserveAttempts = 3;
+
+    private const int FailStepAssign = 2;
+    private const int FailStepReserve = 3;
+    private const int FailStepCharge = 4;
+
+    /// <summary>Šta je sljedeće za sagu u upisanom stanju.</summary>
+    public static SagaDecision Next(Saga saga, IReadOnlyCollection<Signal> signals, ISlotClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(saga);
+        ArgumentNullException.ThrowIfNull(signals);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        return saga.State switch
+        {
+            SagaState.Creating => new SagaDecision.Call(new CreateAndHoldCall(
+                saga.OrderId, saga.UserId, saga.DestX, saga.DestY, saga.PriceCents, ForceReject: saga.FailStep == 1)),
+            SagaState.Assigning => new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.Processing)),
+            SagaState.Reserving => NextReserving(saga, clock),
+            SagaState.Charging => saga.FailStep == FailStepCharge
+                ? new SagaDecision.Save(TestFailure(saga, clock))
+                : new SagaDecision.Call(new ChargeCall(saga.UserId, saga.OrderId, DepartureSlotOf(saga))),
+            SagaState.WaitingTakeoff => NextWaitingTakeoff(saga, clock),
+            SagaState.TakingOff => new SagaDecision.Call(ConfirmEntry(saga, 0)),
+            SagaState.InFlight => signals.Any(signal => IsDelivered(signal, saga.OrderId))
+                ? new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.Delivered))
+                : new SagaDecision.Wait(null),
+            SagaState.StormReturning or SagaState.Compensating => new SagaDecision.Wait(null),
+            SagaState.Done => new SagaDecision.Finish(saga),
+            _ => throw new ArgumentOutOfRangeException(nameof(saga), saga.State, "Nepoznato stanje sage."),
+        };
+    }
+
+    /// <summary>
+    /// Novo stanje sage iz poznatog ishoda poziva <paramref name="call"/>, koji je napravio
+    /// <see cref="Next"/> ili prethodni Apply za istu sagu. Poziv koji ne pripada stanju sage, ili ishod
+    /// koji ne pripada pozivu, je greška u kodu i baca izuzetak.
+    /// </summary>
+    public static SagaDecision Apply(Saga saga, SagaCall call, SagaCallResult result, ISlotClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(saga);
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        return (saga.State, call, result.Outcome) switch
+        {
+            (SagaState.Creating, CreateAndHoldCall, CreateAndHoldOutcome outcome) => ApplyCreateAndHold(saga, outcome, clock),
+            (SagaState.Assigning, SetStatusCall { Status: OrderStatus.Processing }, SetStatusOutcome outcome) =>
+                ApplyProcessing(saga, outcome, clock),
+            (SagaState.Assigning, AssignCall, AssignOutcome outcome) => ApplyAssign(saga, outcome, result.DroneId, clock),
+            (SagaState.Reserving, ReserveCall reserve, ReserveOutcome outcome) =>
+                ApplyReserve(saga, reserve, outcome, result.ClosureId, clock),
+            (SagaState.Reserving, ReleaseSlotCall release, SlotReleaseOutcome) => ApplyReleaseSlot(saga, release, clock),
+            (SagaState.Charging, ChargeCall, ChargeOutcome outcome) => ApplyCharge(saga, outcome, clock),
+            (SagaState.TakingOff, ConfirmEntryCall confirm, ConfirmEntryOutcome outcome) =>
+                ApplyConfirmEntry(saga, confirm, outcome, result.ClosureId, clock),
+            (SagaState.TakingOff, ReleaseDroneCall release, DroneReleaseOutcome outcome) =>
+                ApplyStormBeforeTakeOff(saga, release, outcome, clock),
+            (SagaState.TakingOff, TakeOffCall, TakeOffOutcome outcome) => ApplyTakeOff(saga, outcome, clock),
+            (SagaState.TakingOff, SetStatusCall { Status: OrderStatus.InFlight }, SetStatusOutcome outcome) =>
+                outcome == SetStatusOutcome.Ok
+                    ? new SagaDecision.Save(Move(saga, SagaState.InFlight, clock))
+                    : Unexpected(saga, $"SetStatus u letu vratio {outcome}"),
+            (SagaState.InFlight, SetStatusCall { Status: OrderStatus.Delivered }, SetStatusOutcome outcome) =>
+                outcome == SetStatusOutcome.Ok
+                    ? new SagaDecision.Finish(Stop(saga, SagaState.Done, OrderStatus.Delivered, null, clock))
+                    : Unexpected(saga, $"SetStatus isporučena vratio {outcome}"),
+            _ => throw new ArgumentException(
+                $"Poziv {call.GetType().Name} sa ishodom {result.Outcome} ne pripada sagi u stanju {saga.State}.",
+                nameof(call)),
+        };
+    }
+
+    // Korak 1 i 2.
+
+    private static SagaDecision ApplyCreateAndHold(Saga saga, CreateAndHoldOutcome outcome, ISlotClock clock) => outcome switch
+    {
+        CreateAndHoldOutcome.Held => new SagaDecision.Save(Move(saga, SagaState.Assigning, clock)),
+        CreateAndHoldOutcome.NoFunds =>
+            new SagaDecision.Finish(Stop(saga, SagaState.Done, OrderStatus.Rejected, StopReason.InsufficientFunds, clock)),
+        CreateAndHoldOutcome.TestFailure =>
+            new SagaDecision.Finish(Stop(saga, SagaState.Done, OrderStatus.Rejected, StopReason.TestFailure, clock)),
+        // Narudžbu u drugom konačnom stanju upisuje samo kompenzacija, a saga je još u Creating.
+        _ => Unexpected(saga, $"CreateAndHold vratio {outcome}"),
+    };
+
+    private static SagaDecision ApplyProcessing(Saga saga, SetStatusOutcome outcome, ISlotClock clock)
+    {
+        if (outcome != SetStatusOutcome.Ok)
+            return Unexpected(saga, $"SetStatus u obradi vratio {outcome}");
+
+        // Testni otkaz koraka 2 važi tek poslije SetStatus u obradi, kao i NoDrone (db.md 7).
+        if (saga.FailStep == FailStepAssign)
+            return new SagaDecision.Save(TestFailure(saga, clock));
+
+        return new SagaDecision.Call(new AssignCall(saga.OrderId, ZoneIdOf(saga)));
+    }
+
+    private static SagaDecision ApplyAssign(Saga saga, AssignOutcome outcome, string? droneId, ISlotClock clock)
+    {
+        switch (outcome)
+        {
+            case AssignOutcome.Assigned:
+                if (string.IsNullOrEmpty(droneId))
+                    throw new ArgumentException("Uz Assigned mora doći droneId.", nameof(droneId));
+
+                var assigned = Move(saga, SagaState.Reserving, clock) with { DroneId = droneId };
+                var s0 = clock.CurrentSlot + 1 + (saga.DepartureDelaySlots ?? 0);
+                return new SagaDecision.Save(StartAttempt(assigned, 1, s0));
+
+            case AssignOutcome.NoDrone:
+                return new SagaDecision.Save(Stop(saga, SagaState.Compensating, OrderStatus.Rejected, StopReason.NoDrone, clock));
+
+            default:
+                // Released ili Flown dodjela postoji tek poslije kompenzacije ove sage.
+                return Unexpected(saga, $"Assign vratio {outcome}");
+        }
+    }
+
+    // Korak 3: rezervacija (tech.md 5.2).
+
+    private static SagaDecision NextReserving(Saga saga, ISlotClock clock)
+    {
+        // Prvi pokušaj počinje Apply za Assigned, pa saga u Reserving uvijek ima s0.
+        var s0 = DepartureSlotOf(saga);
+
+        if (saga.FailedAttempts.Any(failed => failed.Attempt == saga.Attempt))
+        {
+            // Pokušaj nije uspio: oslobodi sve parove pokušaja obrnutim redom, i Pending (Release je idempotentan).
+            var release = Array.FindLastIndex(saga.Pairs, pair => pair.State != PairState.Released);
+            if (release >= 0)
+            {
+                var pair = saga.Pairs[release];
+                return new SagaDecision.Call(new ReleaseSlotCall(saga.OrderId, saga.Attempt, pair.SectorId, pair.Slot));
+            }
+
+            if (saga.Attempt >= MaxReserveAttempts)
+                return new SagaDecision.Save(Stop(saga, SagaState.Compensating, OrderStatus.Rejected, StopReason.NoSlot, clock));
+
+            var nextS0 = Math.Max(s0 + 1, clock.CurrentSlot + 1);
+            return new SagaDecision.Save(StartAttempt(Move(saga, SagaState.Reserving, clock), saga.Attempt + 1, nextS0));
+        }
+
+        var next = Array.FindIndex(saga.Pairs, pair => pair.State != PairState.Reserved);
+        if (next < 0)
+            return new SagaDecision.Save(Move(saga, SagaState.Charging, clock));
+
+        var nextPair = saga.Pairs[next];
+
+        // Početak s0 tokom rezervacije je neuspjeli pokušaj, i kada je uzrok pad replike.
+        if (clock.CurrentSlot >= s0)
+            return new SagaDecision.Save(FailAttempt(saga, nextPair, ReserveOutcome.SlotStarted, null, clock));
+
+        // Testni otkaz koraka 3: posljednji par se tretira kao odbijen bez poziva, i nema novog pokušaja.
+        if (saga.FailStep == FailStepReserve && next == saga.Pairs.Length - 1)
+            return new SagaDecision.Save(TestFailure(saga, clock));
+
+        var delay = next > 0 ? saga.ReserveDelayMs : null;
+        return new SagaDecision.Call(new ReserveCall(
+            saga.OrderId, DroneIdOf(saga), saga.Attempt, nextPair.SectorId, nextPair.Slot, delay));
+    }
+
+    private static SagaDecision ApplyReserve(Saga saga, ReserveCall call, ReserveOutcome outcome, string? closureId, ISlotClock clock)
+    {
+        var index = PairIndex(saga, call.Attempt, call.SectorId, call.Slot);
+        var pair = saga.Pairs[index];
+
+        if (outcome == ReserveOutcome.Reserved)
+            return new SagaDecision.Save(WithPair(saga, index, PairState.Reserved, clock));
+
+        if (outcome == ReserveOutcome.Closed && string.IsNullOrEmpty(closureId))
+            throw new ArgumentException("Uz Closed mora doći closureId.", nameof(closureId));
+
+        // Taken, Closed, SlotStarted ili AlreadyReleased: pokušaj nije uspio.
+        return new SagaDecision.Save(FailAttempt(saga, pair, outcome, outcome == ReserveOutcome.Closed ? closureId : null, clock));
+    }
+
+    private static SagaDecision ApplyReleaseSlot(Saga saga, ReleaseSlotCall call, ISlotClock clock)
+    {
+        var index = PairIndex(saga, call.Attempt, call.SectorId, call.Slot);
+        return new SagaDecision.Save(WithPair(saga, index, PairState.Released, clock));
+    }
+
+    private static Saga StartAttempt(Saga saga, int attempt, long departureSlot) => saga with
+    {
+        Attempt = attempt,
+        DepartureSlot = departureSlot,
+        Pairs = saga.Route
+            .Select((sectorId, i) => new ReservedPair
+            {
+                SectorId = sectorId,
+                Slot = FlightMath.SectorSlot(departureSlot, i + 1),
+                State = PairState.Pending,
+            })
+            .ToArray(),
+    };
+
+    private static Saga FailAttempt(Saga saga, ReservedPair pair, ReserveOutcome cause, string? closureId, ISlotClock clock) =>
+        Touch(saga, clock) with
+        {
+            FailedAttempts =
+            [
+                .. saga.FailedAttempts,
+                new FailedAttempt
+                {
+                    Attempt = saga.Attempt,
+                    SectorId = pair.SectorId,
+                    Slot = pair.Slot,
+                    Cause = cause,
+                    ClosureId = closureId,
+                },
+            ],
+        };
+
+    private static Saga WithPair(Saga saga, int index, PairState state, ISlotClock clock)
+    {
+        var pairs = (ReservedPair[])saga.Pairs.Clone();
+        pairs[index] = pairs[index] with { State = state };
+        return Touch(saga, clock) with { Pairs = pairs };
+    }
+
+    private static int PairIndex(Saga saga, int attempt, string sectorId, long slot)
+    {
+        var index = attempt == saga.Attempt
+            ? Array.FindIndex(saga.Pairs, pair => pair.SectorId == sectorId && pair.Slot == slot)
+            : -1;
+
+        return index >= 0
+            ? index
+            : throw new ArgumentException(
+                $"Par ({sectorId}, {slot}) pokušaja {attempt} nije u tekućem pokušaju {saga.Attempt} sage.", nameof(sectorId));
+    }
+
+    // Korak 4: naplata.
+
+    private static SagaDecision ApplyCharge(Saga saga, ChargeOutcome outcome, ISlotClock clock)
+    {
+        // Narudžba je u obradi i iznos je blokiran, pa NotProcessing znači grešku u kodu (db.md 7).
+        if (outcome != ChargeOutcome.Charged)
+            return Unexpected(saga, $"Charge vratio {outcome}");
+
+        return new SagaDecision.Save(Move(saga, SagaState.WaitingTakeoff, clock) with
+        {
+            Charged = true,
+            DecidedAt = clock.UtcNow,
+        });
+    }
+
+    // Korak 5: polijetanje (tech.md 6.2).
+
+    private static SagaDecision NextWaitingTakeoff(Saga saga, ISlotClock clock)
+    {
+        var s0 = DepartureSlotOf(saga);
+        var start = clock.SlotStart(s0);
+        var now = clock.UtcNow;
+
+        if (now < start)
+            return new SagaDecision.Wait(start);
+
+        if (clock.IsInTakeoffWindow(s0, now))
+            return new SagaDecision.BeginTakeoff(Move(saga, SagaState.TakingOff, clock));
+
+        // Prozor za polijetanje je prošao, npr. poslije failover-a: TakeOff se ne poziva.
+        return new SagaDecision.Save(Stop(saga, SagaState.Compensating, OrderStatus.Cancelled, StopReason.MissedDeparture, clock));
+    }
+
+    private static SagaDecision ApplyConfirmEntry(
+        Saga saga, ConfirmEntryCall call, ConfirmEntryOutcome outcome, string? closureId, ISlotClock clock)
+    {
+        var index = PairIndex(saga, saga.Attempt, call.SectorId, call.Slot);
+
+        switch (outcome)
+        {
+            case ConfirmEntryOutcome.Open:
+                return index + 1 < saga.Pairs.Length
+                    ? new SagaDecision.Call(ConfirmEntry(saga, index + 1))
+                    : new SagaDecision.Call(new TakeOffCall(saga.OrderId, ZoneIdOf(saga), saga.Route, DepartureSlotOf(saga)));
+
+            case ConfirmEntryOutcome.Closed:
+                if (string.IsNullOrEmpty(closureId))
+                    throw new ArgumentException("Uz Closed mora doći closureId.", nameof(closureId));
+
+                // Korak je možda ponovljen poslije pada, a TakeOff je ranije uspio. Release drona to
+                // provjerava, a uz Ok dron više ne može poletjeti (tech.md 6.2).
+                return new SagaDecision.Call(new ReleaseDroneCall(saga.OrderId, ZoneIdOf(saga)) { StormClosureId = closureId });
+
+            default:
+                // Svi parovi su rezervisani, pa NotReserved prije polijetanja znači grešku u kodu (tech.md 5.5).
+                return Unexpected(saga, $"ConfirmEntry ({call.SectorId}, {call.Slot}) prije polijetanja vratio {outcome}");
+        }
+    }
+
+    private static SagaDecision ApplyStormBeforeTakeOff(Saga saga, ReleaseDroneCall call, DroneReleaseOutcome outcome, ISlotClock clock)
+    {
+        if (string.IsNullOrEmpty(call.StormClosureId))
+            throw new ArgumentException("Release drona u TakingOff ide samo poslije ConfirmEntry Closed.", nameof(call));
+
+        return outcome switch
+        {
+            DroneReleaseOutcome.Ok => new SagaDecision.Save(
+                Stop(saga, SagaState.Compensating, OrderStatus.Cancelled, StopReason.Storm, clock) with { StormClosureId = call.StormClosureId }),
+            // Pivot je pređen: korak se završava kao poslije TakeOff Ok, a oluja se obrađuje u letu (cjelina 6).
+            _ => new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.InFlight)),
+        };
+    }
+
+    private static SagaDecision ApplyTakeOff(Saga saga, TakeOffOutcome outcome, ISlotClock clock) => outcome switch
+    {
+        // Pivot je pređen; korak se završava sa SetStatus u letu (tech.md 5.5).
+        TakeOffOutcome.Ok => new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.InFlight)),
+        TakeOffOutcome.TooLate =>
+            new SagaDecision.Save(Stop(saga, SagaState.Compensating, OrderStatus.Cancelled, StopReason.MissedDeparture, clock)),
+        _ => Unexpected(saga, $"TakeOff vratio {outcome}"),
+    };
+
+    private static ConfirmEntryCall ConfirmEntry(Saga saga, int index)
+    {
+        var pair = saga.Pairs[index];
+        return new ConfirmEntryCall(saga.OrderId, pair.SectorId, pair.Slot);
+    }
+
+    // Korak 6: isporuka.
+
+    private static bool IsDelivered(Signal signal, string orderId) =>
+        signal is { Type: SignalType.Flight, Flight: { Type: DroneEventType.Delivered } flight } && flight.OrderId == orderId;
+
+    // Zajedničko.
+
+    /// <summary>Prelaz u drugo stanje; prelaz koji <see cref="SagaTransitions"/> ne dozvoljava je greška u kodu.</summary>
+    private static Saga Move(Saga saga, SagaState to, ISlotClock clock)
+    {
+        if (!SagaTransitions.IsAllowed(saga.State, to))
+            throw new InvalidOperationException($"Prelaz sage {saga.State} → {to} nije dozvoljen.");
+
+        return Touch(saga, clock) with { State = to };
+    }
+
+    /// <summary>
+    /// Prelaz u Compensating ili Done sa konačnim stanjem i razlogom. Uz odbijanje se upisuje DecidedAt
+    /// (db.md 7). CompensationStep postavlja kompenzacija, u cjelini 5.
+    /// </summary>
+    private static Saga Stop(Saga saga, SagaState to, OrderStatus status, StopReason? reason, ISlotClock clock) =>
+        Move(saga, to, clock) with
+        {
+            StopStatus = status,
+            StopReason = reason,
+            DecidedAt = status == OrderStatus.Rejected ? clock.UtcNow : saga.DecidedAt,
+        };
+
+    private static Saga TestFailure(Saga saga, ISlotClock clock) =>
+        Stop(saga, SagaState.Compensating, OrderStatus.Rejected, StopReason.TestFailure, clock);
+
+    private static Saga Touch(Saga saga, ISlotClock clock) => saga with { UpdatedAt = clock.UtcNow };
+
+    private static SagaDecision Unexpected(Saga saga, string what) =>
+        new SagaDecision.Unexpected($"{what} u stanju {saga.State}; ishod nije moguć u ispravnom toku.");
+
+    private static long DepartureSlotOf(Saga saga) =>
+        saga.DepartureSlot ?? throw new InvalidOperationException($"Saga u stanju {saga.State} nema DepartureSlot.");
+
+    private static string DroneIdOf(Saga saga) =>
+        saga.DroneId ?? throw new InvalidOperationException($"Saga u stanju {saga.State} nema DroneId.");
+
+    private static string ZoneIdOf(Saga saga) => Keys.ZoneId(Zones.Of(new Sector(saga.DestX, saga.DestY)));
+}

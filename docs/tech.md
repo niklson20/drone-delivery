@@ -368,7 +368,9 @@ Odluke sage su čista funkcija, a izvršavanje je odvojeno od Reliable Collectio
 
 **Namjera je stanje sage.** Svaki poziv servisu određen je stanjem sage, a `SagaRunner` upisuje to stanje prije poziva. Kod rezervacije svi parovi pokušaja upisuju se kao Pending prije prvog Reserve. Nova primarna replika zato iz stanja zna koji poziv treba ponoviti.
 
-**Jedan korak može imati više poziva**, ako je svaki idempotentan: Assigning poziva SetStatus u obradi pa Assign, a TakingOff poziva ConfirmEntry za sve parove, zatim TakeOff, pa SetStatus u letu. Poslije pada se ponavljaju svi pozivi tog koraka.
+**Jedan korak može imati više poziva**, ako je svaki idempotentan: Assigning poziva SetStatus u obradi pa Assign, a TakingOff poziva ConfirmEntry za sve parove, zatim TakeOff, pa SetStatus u letu. Poslije pada se ponavljaju svi pozivi tog koraka. Zato ConfirmEntry Closed u TakingOff ne kompenzuje odmah, nego prvo provjeri pivot preko Release drona (6.2).
+
+**Odluke i pozivi u kodu.** `Next` i `Apply` vraćaju `SagaDecision`: `Wait` (do trenutka ili do signala), `Save` (upiši novo stanje), `Call` (pozovi učesnika), `BeginTakeoff` (6.2), `Finish` (upiši Done i obriši iz `activeSagas` i `signals`, u jednoj transakciji) ili `Unexpected` (nemogući ishod: saga se ne mijenja, greška ide u log). Kada `Apply` vrati `Call`, to je sljedeći poziv istog koraka, a saga ostaje kakva je bila. Pozivi su zapisi u `Domain/Saga/SagaCalls.cs` (npr. `ReserveCall`) i nose sve argumente, pa ponovljen poziv šalje iste vrijednosti. Ishod je `SagaCallResult`: vrijednost enuma ishoda te metode i, uz nju, droneId ili closureId. `ISagaParticipants` ih prevodi u zahtjeve iz `Contracts`. Ovi zapisi i `SagaDecision` su izuzetak od pravila `[DataContract]`: postoje samo u memoriji petlje, ne upisuju se u Reliable Collections i ne šalju se preko remoting-a, kao `SystemSnapshot` (db.md 11).
 
 **Nepoznat ishod.** Svaki izuzetak iz poziva učesnika ili iz sopstvene transakcije znači nepoznat ishod. Saga ostaje u istom stanju, a isti korak se ponavlja poslije 200 ms, zatim 400 ms, 800 ms, 1,6 s i 2 s, uz slučajni pomak od ±20 %. Razmak se čuva samo u memoriji, pa nova primarna replika počinje odmah. Poslije 20 uzastopnih neuspjeha istog koraka svaki sljedeći se upisuje u log kao greška, ali se ponavljanje nastavlja.
 
@@ -403,7 +405,7 @@ public interface ISlotClock
 Saga u stanju `WaitingTakeoff` čeka početak slota s0. Zatim:
 
 1. U jednoj transakciji provjeri signale i upiši `TakingOff`. Od tada otkazivanje nije moguće.
-2. Pozovi `ConfirmEntry` za sve parove rute. Ako je neki zatvoren, kompenzuj sa razlogom „oluja".
+2. Pozovi `ConfirmEntry` za sve parove rute. Ako je neki zatvoren, pozovi Release drona. Ok znači da dron nije poletio, a od tada ni ne može, jer TakeOff traži Active dodjelu; kompenzuj sa razlogom „oluja". NotAllowed znači da je pivot već pređen: TakingOff je ponovljen poslije pada, a TakeOff je ranije uspio. Release zato vraća NotAllowed i za dodjelu Flown, kada je let u međuvremenu isporučen ili prekinut (db.md 5). Saga tada nastavlja kao poslije TakeOff Ok, sa SetStatus u letu, a oluju obrađuje kao u letu (7).
 3. Pozovi `TakeOff`. DroneService provjerava vrijeme i upisuje let. Taj upis je pivot.
 
 **Prozor za polijetanje (T2).** Nijedan poziv se ne može izvršiti tačno na početku slota, pa je polijetanje dozvoljeno u prvih 25 % slota: 15 s za T = 60 s i 1,25 s za T = 5 s. Poslije toga `TakeOff` vraća `TooLate`, a saga se kompenzuje sa razlogom „propušten polazak".
@@ -476,7 +478,7 @@ Ulaz drona u slot F provjerava se tek kada F počne. Zato postoje samo dva sluč
 | Stanje sage | Šta se dešava |
 | --- | --- |
 | Creating do WaitingTakeoff | Compensating sa Cancelled i Storm; StormClosureId se upisuje |
-| TakingOff | čeka se ishod koraka: ako ConfirmEntry vrati Closed, Compensating sa Storm; ako TakeOff uspije, saga prelazi u InFlight i obavještenje se obrađuje kao u letu |
+| TakingOff | čeka se ishod koraka: ako ConfirmEntry vrati Closed i Release drona vrati Ok, Compensating sa Storm; ako TakeOff uspije, ili Release drona vrati NotAllowed, saga prelazi u InFlight i obavještenje se obrađuje kao u letu |
 | InFlight | StormReturning |
 | StormReturning, Compensating, Done | zanemaruje se |
 

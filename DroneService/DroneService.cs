@@ -154,10 +154,16 @@ internal sealed class DroneService : StatefulService, IDroneService
             await tx.CommitAsync();
             outcome = DroneReleaseOutcome.Ok;
         }
-        else if (assignment.Value.State != AssignmentState.Active)
+        else if (assignment.Value.State == AssignmentState.Released)
         {
-            // Released ili Flown: ponovljen poziv ništa ne mijenja.
+            // Ponovljen poziv ništa ne mijenja.
             outcome = DroneReleaseOutcome.Ok;
+            droneId = assignment.Value.DroneId;
+        }
+        else if (assignment.Value.State == AssignmentState.Flown)
+        {
+            // Dron je poletio i let je završen: pivot je pređen, kao i za dron InFlight (db.md 5, tech.md 6.2).
+            outcome = DroneReleaseOutcome.NotAllowed;
             droneId = assignment.Value.DroneId;
         }
         else

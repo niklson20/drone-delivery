@@ -214,7 +214,7 @@ Zaključavanje uvijek ide istim redom: red u `assignments`, zatim dronovi rastu�
 | --- | --- |
 | Seed | upiši dronove `z{n}-d1` do `z{n}-d3` zone ove particije koji još ne postoje, kao Free. Zona se čita iz imena particije |
 | Assign | ako dodjela postoji: Active vraća isti dron, a Released ili Flown vraća AlreadyReleased. Inače se dronovi čitaju redom; prvi koji je Free, ili Returning sa FreeAtSlot ≤ tekući slot, postaje Assigned, a u `assignments` se upisuje Active. Ako takvog nema: NoDrone, bez upisa |
-| Release | dodjela ne postoji: upiši Released bez drona (trag). Active, a dron Assigned: dron postaje Free, dodjela Released. Active, a dron InFlight: NotAllowed, jer je pivot pređen. Active, a dron nije ni Assigned ni InFlight za tu narudžbu: krši invarijantu 2, pa se baca izuzetak (tehnički problem), bez izmjene. Released ili Flown: Ok bez izmjene |
+| Release | dodjela ne postoji: upiši Released bez drona (trag). Active, a dron Assigned: dron postaje Free, dodjela Released. Active, a dron InFlight: NotAllowed, jer je pivot pređen. Active, a dron nije ni Assigned ni InFlight za tu narudžbu: krši invarijantu 2, pa se baca izuzetak (tehnički problem), bez izmjene. Released: Ok bez izmjene. Flown: NotAllowed, jer je dron poletio, pa je pivot pređen i kada je let već završen (tech.md 6.2) |
 | TakeOff (**pivot**) | provjeri da je dodjela Active i da je trenutak unutar prozora za polijetanje na početku slota s0 (tech.md, 6.2); dron postaje InFlight; upiši `flights` sa prvim sektorom u `Visited` |
 | EnterSector | dodaj k-ti sektor u `Visited`, poslije potvrde AirspaceService-a (ConfirmEntry), samo ako `Visited` ima tačno k − 1 sektor |
 | Deliver | let postaje Delivered, dron Returning sa FreeAtSlot = s0 + 2d i bez OrderId, dodjela Flown; upiši `droneOutbox` |
@@ -337,8 +337,8 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | Charging | Compensating | testni otkaz koraka 4 | Rejected, TestFailure |
 | WaitingTakeoff | TakingOff | počeo je s0 i nema zaustavljanja; u istoj transakciji | |
 | WaitingTakeoff | Compensating | zaustavljanje, ili je prozor za polijetanje prošao | Cancelled, UserCancelled, Storm ili MissedDeparture |
-| TakingOff | InFlight | TakeOff vrati Ok | |
-| TakingOff | Compensating | ConfirmEntry vrati Closed, ili TakeOff vrati TooLate | Cancelled, Storm ili MissedDeparture |
+| TakingOff | InFlight | TakeOff vrati Ok, ili Release drona poslije Closed vrati NotAllowed, jer je pivot već pređen | |
+| TakingOff | Compensating | ConfirmEntry vrati Closed, a zatim Release drona vrati Ok; ili TakeOff vrati TooLate | Cancelled, Storm ili MissedDeparture |
 | InFlight | Done | signal Delivered, poslije SetStatus Delivered | Delivered |
 | InFlight | StormReturning | signal oluje za preostali par, ili signal Aborted | Refunded, Storm |
 | StormReturning | Done | Abort, oslobađanje preostalih parova i StormRefund su završeni | Refunded, Storm |

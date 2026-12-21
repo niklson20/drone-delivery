@@ -6,7 +6,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 | --- | --- | --- | --- |
 | 1 | [Osnova i klaster](01-osnova-i-klaster.md) | — | [x] |
 | 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [x] |
-| 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [ ] |
+| 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [x] |
 | 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [ ] |
 | 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [ ] |
 | 6 | [Failover i oluja](06-failover-i-oluja.md) | O4, O5 | [ ] |
@@ -93,7 +93,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.11 | Admin rute | 3.10 | da | [x] |
 | 3.12 | common.ps1 i seed.ps1 | 3.11 | da | [x] |
 | 3.13 | Client ostaje na svom čvoru | 1.6, 1.7 | da | [x] |
-| 4.1 | SagaDecider | 2.6, 2.7 | ne | [ ] |
+| 4.1 | SagaDecider | 2.6, 2.7 | ne | [x] |
 | 4.2 | SagaRunner | 4.1 | ne | [ ] |
 | 4.3 | Orkestrator | 4.2, 3.11 | da | [ ] |
 | 4.4 | Let u DroneService-u | 3.6, 3.8, 4.3 | dio | [ ] |
