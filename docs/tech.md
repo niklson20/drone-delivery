@@ -212,8 +212,8 @@ Tekst stanja i razloga dolazi iz `Domain.Reasons` (prd.md 5.1 i 5.5). Vremena su
 
 **Forma** je ASP.NET Core MVC sa Razor view-om, kao na Vježbi 2, i jednom stranicom `/`:
 
-- Bez sesije stranica prikazuje izbor korisnika (user0–user10).
-- Sa sesijom prikazuje formu za odredište (x i y, od 0 do 9), listu narudžbi i, od cjeline 8, chat.
+- Izbor korisnika (user0–user10) je dio forme za narudžbu, uz odredište (x i y, od 0 do 9), na istom ekranu. Izbor drugog korisnika odmah šalje POST `/api/session`, pa stranica prikazuje narudžbe tog korisnika. Bez sesije korisnik nije izabran, a odredište i „Naruči" su onemogućeni (odluka uz 4.6, 21.12.2026.).
+- Ispod forme je lista narudžbi izabranog korisnika i, od cjeline 8, chat.
 - Skriveno polje sa Idempotency-Key popunjava server kada pravi stranicu.
 - Forma se šalje JavaScript-om (`fetch`) na POST `/api/orders`, sa ključem u zaglavlju. Dugme je onemogućeno dok odgovor ne stigne.
 - Poslije odgovora 202 ili 409 skriveno polje dobija novi ključ (`crypto.randomUUID()`). Poslije 503 ključ ostaje isti, pa ponovljen klik ne pravi drugu narudžbu.

@@ -10,7 +10,7 @@ namespace Client;
 
 /// <summary>
 /// HTTP ulaz sistema: Kestrel na portu 8080 (endpoint <c>ServiceEndpoint</c> iz ServiceManifest-a).
-/// Rute iz tech.md 3 su u <c>Controllers</c>.
+/// Rute iz tech.md 3 su u <c>Controllers</c>, a forma u <c>Views/Home/Index.cshtml</c>.
 /// </summary>
 internal sealed class Client : StatelessService
 {
@@ -41,8 +41,8 @@ internal sealed class Client : StatelessService
             builder.Services.AddSingleton(_proxies);
             builder.Services.AddSingleton(_clock);
             builder.Services.AddSingleton(_snapshots);
-            // Enumi se pišu imenom, npr. "status": "InFlight" (tech.md 3).
-            builder.Services.AddControllers()
+            // Enumi se pišu imenom, npr. "status": "InFlight" (tech.md 3). Stranica / je Razor view (HomeController).
+            builder.Services.AddControllersWithViews()
                 .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
             // Bez sufiksa u adresi: jedna instanca na portu 8080, a skripte koriste http://localhost:8080/api.

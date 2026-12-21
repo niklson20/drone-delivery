@@ -66,13 +66,14 @@ Redoslijed i paralelan rad:
   - GET odmah poslije 202 vraća 200, nikad 404
   - drugi korisnik za tuđu narudžbu dobija 404
   - Client prima samo user0–user10, pa HTTP testovi naručuju kao user0: narudžba mu je uvijek odbijena (100 centi, a cijena je bar 330), pa ne uzima ni dron ni slotove i ne ometa ostale testove; čita user1 (odluka uz 4.5, 21.12.2026.)
-- [ ] **4.6 Forma.** Stranica iz tech.md 3: izbor korisnika, odredište, skriveni ključ, lista narudžbi koja se osvježava svake sekunde.
+- [x] **4.6 Forma.** Stranica iz tech.md 3: izbor korisnika, odredište, skriveni ključ, lista narudžbi koja se osvježava svake sekunde.
   Zavisi od: 4.5.
   Provjera, ručno u pregledaču, zapisati ishod u ovom zadatku:
   - dvostruki klik na „Naruči" daje jednu narudžbu
   - druga narudžba poslije prve dobija novi orderId
   - stanje prelazi iz „kreirana" ili „u obradi" u „u letu" i „isporučena" bez osvježavanja stranice
   - za user0 se prikazuje „odbijena" sa razlogom „nedovoljno sredstava na računu"
+  - Ishod (21.12.2026., `-SlotSeconds 5 -TestMode`, poslije `seed.ps1`): za user1 je dvostruki klik za (4, 3) dao jednu narudžbu, druga narudžba (5, 5) je dobila novi orderId, a obje su bez osvježavanja stranice stigle do „isporučena" (3,90 € i 4,20 €); za user0 su sve narudžbe „odbijena" sa razlogom „nedovoljno sredstava na računu". Korisnik je ponovio provjeru poslije izmjene forme (izbor korisnika u formi, tech.md 3) i potvrdio da je prošla.
 - [ ] **4.7 Osnovni tok (O1).** Integracioni test i ručna provjera kroz formu. Snimke za checker test skuplja preko `SnapshotCollector`-a iz `Infrastructure` (3.10).
   Zavisi od: 4.1–4.6.
   Provjera (int., na čistoj instalaciji poslije `seed.ps1`; test to navodi u nazivu):

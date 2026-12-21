@@ -1,0 +1,216 @@
+@model Client.Controllers.HomePage
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dostava dronovima</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 60rem; }
+        fieldset { margin-bottom: 1.5rem; }
+        label { margin-right: 1rem; }
+        input[type=number] { width: 4rem; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border-bottom: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
+        #message { min-height: 1.5rem; }
+        .error { color: #b00020; }
+    </style>
+</head>
+<body>
+    <h1>Dostava dronovima</h1>
+
+    @{ var signedIn = Model.UserId is not null; }
+    @* Izbor korisnika je dio forme za narudžbu; promjena izbora odmah mijenja sesiju (tech.md 3). *@
+    <form id="orderForm">
+        <fieldset>
+            <legend>Nova narudžba</legend>
+            <label>Korisnik
+                <select id="user">
+                    @if (!signedIn)
+                    {
+                        <option value="" selected disabled>izaberite</option>
+                    }
+                    @foreach (var userId in Model.UserIds)
+                    {
+                        <option value="@userId" selected="@(userId == Model.UserId)">@userId</option>
+                    }
+                </select>
+            </label>
+            <label>x <input type="number" id="x" min="0" max="9" step="1" required disabled="@(!signedIn)" /></label>
+            <label>y <input type="number" id="y" min="0" max="9" step="1" required disabled="@(!signedIn)" /></label>
+            @* Ključ pravi server kada pravi stranicu; poslije 202 ili 409 forma pravi novi (tech.md 3). *@
+            <input type="hidden" id="idempotencyKey" value="@Model.IdempotencyKey" />
+            <button type="submit" id="order" disabled="@(!signedIn)">Naruči</button>
+        </fieldset>
+    </form>
+    <p id="message"></p>
+
+    <h2>Narudžbe</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Odredište</th>
+                <th>Cijena</th>
+                <th>Stanje</th>
+                <th>Razlog</th>
+                <th>Očekivana isporuka</th>
+            </tr>
+        </thead>
+        <tbody id="orders"></tbody>
+    </table>
+
+    <script>
+        'use strict';
+
+        const message = document.getElementById('message');
+
+        function showMessage(text, isError) {
+            message.textContent = text;
+            message.className = isError ? 'error' : '';
+        }
+
+        // Tijelo greške je { error, message } (tech.md 3).
+        async function errorText(response) {
+            try {
+                const body = await response.json();
+                if (body && body.message) return body.message;
+            } catch { }
+            return 'Greška ' + response.status + '.';
+        }
+
+        // Izbor drugog korisnika odmah postavlja kolačić, pa stranica prikazuje njegove narudžbe i novi ključ.
+        const userSelect = document.getElementById('user');
+        const signedInUser = userSelect.value;
+        userSelect.addEventListener('change', async () => {
+            userSelect.disabled = true;
+            try {
+                const response = await fetch('/api/session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: userSelect.value })
+                });
+                if (response.status === 204) {
+                    location.reload();
+                    return;
+                }
+                showMessage(await errorText(response), true);
+            } catch {
+                showMessage('Servis trenutno nije dostupan. Pokušajte ponovo.', true);
+            }
+            userSelect.value = signedInUser;
+            userSelect.disabled = false;
+        });
+
+        const orderForm = document.getElementById('orderForm');
+        if (@(Model.UserId is null ? "false" : "true")) {
+            const keyField = document.getElementById('idempotencyKey');
+            const orderButton = document.getElementById('order');
+            const ordersBody = document.getElementById('orders');
+            // Narudžbe koje su poslate, a još nisu u listi: čitaju se pojedinačno (tech.md 3).
+            const pending = new Set();
+
+            orderForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                // Dugme je onemogućeno dok odgovor ne stigne, pa dvostruki klik šalje jedan zahtjev.
+                orderButton.disabled = true;
+                try {
+                    const response = await fetch('/api/orders', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': keyField.value },
+                        body: JSON.stringify({
+                            x: Number(document.getElementById('x').value),
+                            y: Number(document.getElementById('y').value)
+                        })
+                    });
+                    if (response.status === 202) {
+                        const body = await response.json();
+                        pending.add(body.orderId);
+                        keyField.value = crypto.randomUUID();
+                        showMessage('Narudžba je primljena.', false);
+                        refresh();
+                    } else if (response.status === 409) {
+                        keyField.value = crypto.randomUUID();
+                        showMessage(await errorText(response), true);
+                    } else if (response.status === 401) {
+                        location.reload();
+                    } else {
+                        // 503 i 400: ključ ostaje isti, pa ponovljen klik ne pravi drugu narudžbu.
+                        showMessage(await errorText(response), true);
+                    }
+                } catch {
+                    showMessage('Servis trenutno nije dostupan. Pokušajte ponovo.', true);
+                } finally {
+                    orderButton.disabled = false;
+                }
+            });
+
+            function formatPrice(cents) {
+                if (cents === null || cents === undefined) return '—';
+                return (cents / 100).toLocaleString('sr-Latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+            }
+
+            // Vremena su u UTC-u, a prikazuju se u lokalnom vremenu pregledača.
+            function formatTime(value) {
+                return value ? new Date(value).toLocaleString() : '—';
+            }
+
+            function cell(row, text) {
+                const td = document.createElement('td');
+                td.textContent = text;
+                row.appendChild(td);
+            }
+
+            function render(orders) {
+                const rows = orders.map(order => {
+                    const row = document.createElement('tr');
+                    cell(row, '(' + order.x + ', ' + order.y + ')');
+                    cell(row, formatPrice(order.priceCents));
+                    cell(row, order.statusText);
+                    cell(row, order.reasonText || '—');
+                    cell(row, formatTime(order.expectedDeliveryAt));
+                    return row;
+                });
+                ordersBody.replaceChildren(...rows);
+            }
+
+            let refreshing = false;
+
+            async function refresh() {
+                if (refreshing) return;
+                refreshing = true;
+                try {
+                    const response = await fetch('/api/orders');
+                    if (response.status === 401) {
+                        location.reload();
+                        return;
+                    }
+                    if (!response.ok) return;
+                    const orders = await response.json();
+                    const listed = new Set(orders.map(order => order.orderId));
+                    const extra = [];
+                    for (const orderId of [...pending]) {
+                        if (listed.has(orderId)) {
+                            pending.delete(orderId);
+                            continue;
+                        }
+                        const single = await fetch('/api/orders/' + encodeURIComponent(orderId));
+                        if (single.ok) extra.push(await single.json());
+                    }
+                    // Lista je od najnovije, pa narudžbe koje još nisu u njoj idu na vrh.
+                    render(extra.reverse().concat(orders));
+                } catch {
+                    // Lista ostaje kakva je; sljedeće osvježavanje pokušava ponovo.
+                } finally {
+                    refreshing = false;
+                }
+            }
+
+            refresh();
+            setInterval(refresh, 1000);
+        }
+    </script>
+</body>
+</html>
