@@ -744,7 +744,7 @@ Restart-ServiceFabricReplica -ServiceName fabric:/DroneDelivery/AirspaceService 
 **Zajednička pravila za skripte:**
 
 - Čuvaju se kao UTF-8 sa BOM-om. PowerShell 5.1 datoteku bez BOM-a čita kao ANSI, pa bi č, ć, š, ž i đ u ispisu bili pokvareni.
-- Počinju sa `$ErrorActionPreference = 'Stop'` i učitavaju `skripte/common.ps1`. Ta datoteka ima adresu API-ja (`http://localhost:8080/api`), povezivanje sa klasterom i čekanje na uslov sa rokom. Izuzetak je `deploy.ps1`, koji se do zadatka 3.12 sam povezuje sa klasterom, jer `common.ps1` još ne postoji.
+- Počinju sa `$ErrorActionPreference = 'Stop'` i učitavaju `skripte/common.ps1`. Ta datoteka ima adresu API-ja (`http://localhost:8080/api`), povezivanje sa klasterom i čekanje na uslov sa rokom.
 - Uspjeh vraća izlazni kod 0, a neispunjena provjera ili greška izlazni kod 1, da se skripte mogu ponavljati u petlji (cjelina 6).
 
 ### 11.1 deploy.ps1

@@ -95,7 +95,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
   Provjera (int.): spojeni snimak sadrži svih 11 računa iz seed-a i 12 dronova, a nijedan red se ne pojavljuje dva puta. Računi testnih korisnika su dozvoljeni.
 - [x] **3.11 Admin rute.** `/api/admin/seed`, `/api/admin/state` i `/api/admin/partition-key`, po tech.md 3. Do cjeline 4 `activeSagaCount` je 0, bez poziva orkestratoru.
   Provjera: `partition-key?sectorId=4-3` vraća `-535634175959103844`.
-- [ ] **3.12 common.ps1 i seed.ps1.** Pravila za skripte iz tech.md 11. `seed.ps1` poziva seed, čita stanje i ispisuje račune, dronove i broj narudžbi. Izlazni kod je 0 samo ako je stanje kao u O1. `deploy.ps1` iz 1.7 je samostalan; ovdje i on prelazi na povezivanje sa klasterom iz `common.ps1`.
+- [x] **3.12 common.ps1 i seed.ps1.** Pravila za skripte iz tech.md 11. `seed.ps1` poziva seed, čita stanje i ispisuje račune, dronove i broj narudžbi. Izlazni kod je 0 samo ako je stanje kao u O1. `deploy.ps1` iz 1.7 je samostalan; ovdje i on prelazi na povezivanje sa klasterom iz `common.ps1`.
   Provjera: na čistoj aplikaciji skripta ispisuje 11 računa sa zadatim stanjem, 12 slobodnih dronova i 0 narudžbi. Isti ispis i izlazni kod 0 daje i drugo pokretanje.
 - [ ] **3.13 Client ostaje na svom čvoru.** Klaster ponekad premješta jedinu instancu Client-a na drugi čvor. Nova instanca se otvara prije nego što se stara zatvori, a svih 5 čvorova je na istom računaru, pa je port 8080 zauzet („address already in use"). Client i dalje radi, ali su i on i aplikacija u stanju Warning. Treba spriječiti ili otežati to premještanje. Prijedlog je `DefaultMoveCost` za Client u `ApplicationManifest.xml`; način potvrditi sa korisnikom i upisati u tech.md 2.2.
   Zavisi od: 1.6 i 1.7.

@@ -16,6 +16,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $appName = 'fabric:/DroneDelivery'
@@ -53,7 +54,7 @@ try {
     }
 
     # 3. Povezivanje sa lokalnim klasterom.
-    Connect-ServiceFabricCluster -ConnectionEndpoint 'localhost:19000' | Out-Null
+    Connect-LocalCluster
 
     # 4. Uklanjanje stare aplikacije i svih verzija tipa. Time se briše i stanje svih replika.
     $existing = Get-ServiceFabricApplication | Where-Object { $_.ApplicationName -eq $appName }
