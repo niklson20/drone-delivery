@@ -74,7 +74,7 @@ Redoslijed i paralelan rad:
   - stanje prelazi iz „kreirana" ili „u obradi" u „u letu" i „isporučena" bez osvježavanja stranice
   - za user0 se prikazuje „odbijena" sa razlogom „nedovoljno sredstava na računu"
   - Ishod (21.12.2026., `-SlotSeconds 5 -TestMode`, poslije `seed.ps1`): za user1 je dvostruki klik za (4, 3) dao jednu narudžbu, druga narudžba (5, 5) je dobila novi orderId, a obje su bez osvježavanja stranice stigle do „isporučena" (3,90 € i 4,20 €); za user0 su sve narudžbe „odbijena" sa razlogom „nedovoljno sredstava na računu". Korisnik je ponovio provjeru poslije izmjene forme (izbor korisnika u formi, tech.md 3) i potvrdio da je prošla.
-- [ ] **4.7 Osnovni tok (O1).** Integracioni test i ručna provjera kroz formu. Snimke za checker test skuplja preko `SnapshotCollector`-a iz `Infrastructure` (3.10).
+- [x] **4.7 Osnovni tok (O1).** Integracioni test i ručna provjera kroz formu. Snimke za checker test skuplja preko `SnapshotCollector`-a iz `Infrastructure` (3.10).
   Zavisi od: 4.1–4.6.
   Provjera (int., na čistoj instalaciji poslije `seed.ps1`; test to navodi u nazivu):
   - user1 za (4, 3) dobija isporučenu narudžbu, a račun je 9610 / 0, kao red 6 u db.md 10
@@ -82,6 +82,7 @@ Redoslijed i paralelan rad:
   - user0 dobija odbijenu narudžbu sa InsufficientFunds, a račun ostaje 100 / 0
   - tri istovremene narudžbe korisnika user1, user2 i user3 za isto odredište polaze u s0, s0 + 1 i s0 + 2, i sve tri su isporučene
   - checker nad snimkom poslije toga ne prijavljuje nijedno kršenje, a rezultat je konačan
+  - Ishod ručne provjere kroz formu (21.12.2026., `-SlotSeconds 5 -TestMode`, poslije `seed.ps1`): narudžba korisnika user1 za (4, 3) je stigla do „isporučena", a račun je 9610 / 0. Poslije isporuke je svih 12 dronova Free, bez aktivnih slotova i aktivnih saga. Narudžba korisnika user0 je „odbijena" sa razlogom „nedovoljno sredstava na računu", a račun je ostao 100 / 0.
 
 ## Gotovo kada
 

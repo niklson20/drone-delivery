@@ -39,7 +39,8 @@ Zadatak se pokreće komandom `/zadatak <broj>`, nezavisno provjerava sa `/provje
 
 dotnet test Tests -c Release --no-build --nologo -v q                              # bez klastera
 .\skripte\deploy.ps1 -SlotSeconds 5 -TestMode                                      # čista instalacija; briše sve podatke
-dotnet test Tests.Integration -c Release --no-build --nologo -v q                  # nad instaliranom aplikacijom
+dotnet test Tests.Integration -c Release --no-build --nologo -v q --filter "Category!=CleanInstall"   # nad instaliranom aplikacijom
+.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode; .\skripte\seed.ps1; dotnet test Tests.Integration -c Release --no-build --nologo -v q --filter "Category=CleanInstall"   # testovi koji traže čistu instalaciju (tech.md 11.2)
 dotnet test Tests -c Release --no-build --nologo -v q --filter Zadatak=2.3        # samo provjere jednog zadatka
 ```
 

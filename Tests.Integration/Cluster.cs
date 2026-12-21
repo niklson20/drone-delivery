@@ -72,14 +72,15 @@ internal static class Cluster
         });
 
     /// <summary>
-    /// Čeka da uslov bude ispunjen, najviše <see cref="RecoveryTimeout"/>. Greška pri upitu znači
-    /// da uslov još nije ispunjen. Poslije roka test pada sa opisom uslova.
+    /// Čeka da uslov bude ispunjen, najviše <paramref name="timeout"/>, a bez njega <see cref="RecoveryTimeout"/>.
+    /// Greška pri upitu znači da uslov još nije ispunjen. Poslije roka test pada sa opisom uslova.
     /// </summary>
-    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string description)
+    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string description, TimeSpan? timeout = null)
     {
+        var limit = timeout ?? RecoveryTimeout;
         var elapsed = Stopwatch.StartNew();
         Exception? lastError = null;
-        while (elapsed.Elapsed < RecoveryTimeout)
+        while (elapsed.Elapsed < limit)
         {
             try
             {
@@ -95,7 +96,7 @@ internal static class Cluster
         }
 
         throw new TimeoutException(
-            $"Za {RecoveryTimeout.TotalSeconds:0} s nije ispunjeno: {description}.", lastError);
+            $"Za {limit.TotalSeconds:0} s nije ispunjeno: {description}.", lastError);
     }
 
     /// <summary>Id Int64 particije servisa koja sadrži ključ.</summary>

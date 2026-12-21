@@ -7,7 +7,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 | 1 | [Osnova i klaster](01-osnova-i-klaster.md) | — | [x] |
 | 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [x] |
 | 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [x] |
-| 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [ ] |
+| 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [x] |
 | 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [ ] |
 | 6 | [Failover i oluja](06-failover-i-oluja.md) | O4, O5 | [ ] |
 | 7 | [Opterećenje i metrike](07-opterecenje-i-metrike.md) | O7 | [ ] |
@@ -99,7 +99,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 4.4 | Let u DroneService-u | 3.6, 3.8, 4.3 | dio | [x] |
 | 4.5 | Sesija i API | 4.3 | da | [x] |
 | 4.6 | Forma | 4.5 | da | [x] |
-| 4.7 | Osnovni tok (O1) | 4.4, 4.6, 3.12 | da | [ ] |
+| 4.7 | Osnovni tok (O1) | 4.4, 4.6, 3.12 | da | [x] |
 | 5.1 | Kompenzacije u SagaDecider-u | 4.1 | ne | [ ] |
 | 5.2 | Konačna stanja na klasteru | 5.1, 5.3, 5.4 | da | [ ] |
 | 5.3 | Otkazivanje | 4.3, 4.5 | da | [ ] |
