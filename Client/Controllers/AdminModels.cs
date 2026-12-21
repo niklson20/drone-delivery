@@ -1,0 +1,32 @@
+using Domain;
+
+namespace Client.Controllers;
+
+/// <summary>Tijelo svake greške (tech.md 3): kod greške i tekst za korisnika.</summary>
+public sealed record ApiError(string Error, string Message);
+
+/// <summary>Odgovor GET <c>/api/admin/partition-key</c>.</summary>
+public sealed record PartitionKeyResponse(long Key);
+
+/// <summary>Odgovor GET <c>/api/admin/state</c> (tech.md 3). Zapisi su iz <c>Domain</c>, bez izmjene.</summary>
+public sealed record AdminState
+{
+    public long CurrentSlot { get; init; }
+
+    public int SlotSeconds { get; init; }
+
+    public bool TestMode { get; init; }
+
+    /// <summary>Računi sa stanjem i blokiranim iznosom, po userId.</summary>
+    public required Account[] Accounts { get; init; }
+
+    /// <summary>Dronovi sa stanjem, narudžbom i FreeAtSlot, po droneId.</summary>
+    public required Drone[] Drones { get; init; }
+
+    /// <summary>Redovi u <c>slots</c> za tekući i buduće slotove.</summary>
+    public required SlotCell[] ActiveSlots { get; init; }
+
+    public int OrderCount { get; init; }
+
+    public int ActiveSagaCount { get; init; }
+}

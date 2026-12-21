@@ -1,4 +1,6 @@
 using System.Fabric;
+using System.Text.Json.Serialization;
+using Domain;
 using Infrastructure;
 using Microsoft.ServiceFabric.Services.Communication.AspNetCore;
 using Microsoft.ServiceFabric.Services.Communication.Runtime;
@@ -8,18 +10,22 @@ namespace Client;
 
 /// <summary>
 /// HTTP ulaz sistema: Kestrel na portu 8080 (endpoint <c>ServiceEndpoint</c> iz ServiceManifest-a).
-/// Za sada nema ruta; API iz tech.md 3 dolazi od zadatka 3.11.
+/// Rute iz tech.md 3 su u <c>Controllers</c>.
 /// </summary>
 internal sealed class Client : StatelessService
 {
     private readonly AppSettings _settings;
     private readonly Proxies _proxies;
+    private readonly ISlotClock _clock;
+    private readonly SnapshotCollector _snapshots;
 
     public Client(StatelessServiceContext context, AppSettings settings)
         : base(context)
     {
         _settings = settings;
         _proxies = new Proxies(settings);
+        _clock = new SystemSlotClock(settings.SlotSeconds, settings.TakeoffWindowPercent);
+        _snapshots = new SnapshotCollector(_proxies, _clock);
     }
 
     protected override IEnumerable<ServiceInstanceListener> CreateServiceInstanceListeners() => new[]
@@ -33,7 +39,11 @@ internal sealed class Client : StatelessService
             builder.Services.AddSingleton(ctx);
             builder.Services.AddSingleton(_settings);
             builder.Services.AddSingleton(_proxies);
-            builder.Services.AddControllers();
+            builder.Services.AddSingleton(_clock);
+            builder.Services.AddSingleton(_snapshots);
+            // Enumi se pišu imenom, npr. "status": "InFlight" (tech.md 3).
+            builder.Services.AddControllers()
+                .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
             // Bez sufiksa u adresi: jedna instanca na portu 8080, a skripte koriste http://localhost:8080/api.
             builder.WebHost

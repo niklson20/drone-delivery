@@ -181,7 +181,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | GET `/api/admin/state` | `{ currentSlot, slotSeconds, testMode, accounts, drones, activeSlots, orderCount, activeSagaCount }`; računi sa stanjem i blokiranim iznosom, dronovi sa stanjem, narudžbom i FreeAtSlot, i redovi u `slots` za tekući i buduće slotove | 200 |
 | GET `/api/admin/invariants` | pokreće checker; `{ final, activeSagasBefore, activeSagasAfter, currentSlot, checkedAt, violations: [{ rule, subject, details }] }` | 200 |
 | GET `/api/admin/metrics?from=&to=` | metrike iz poglavlja 10 | 200 |
-| GET `/api/admin/partition-key?sectorId=` | ključ particije, za failover skriptu | 200 |
+| GET `/api/admin/partition-key?sectorId=` | ključ particije AirspaceService-a, za failover skriptu; sectorId koji nedostaje ili nije sektor mreže daje 400 `invalid_destination` | 200 `{ key }`, 400 |
 | GET `/api/admin/sagas/{orderId}` | `SagaView` bez provjere vlasnika, za skripte | 200, 404 |
 | POST `/api/admin/storm-outbox` | `{ paused }`, samo u testnom režimu (9) | 200, 409 van testnog režima |
 
@@ -646,7 +646,7 @@ Parametar aplikacije je vidljiv u Service Fabric Explorer-u, što je prihvatljiv
 | Parametar | Podrazumijevano | Servisi |
 | --- | --- | --- |
 | SlotSeconds | 60 | svi |
-| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService i OrderService (AirspaceService i OrderService samo da naprave `SystemSlotClock`; prozor za polijetanje ne koriste) |
+| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService, OrderService i Client (AirspaceService, OrderService i Client samo da naprave `SystemSlotClock`; prozor za polijetanje ne koriste) |
 | DefaultClosureSlots | 10 | AirspaceService |
 | SagaTickMs | 200 | DeliveryOrchestrator |
 | DroneTickMs | 200 | DroneService |

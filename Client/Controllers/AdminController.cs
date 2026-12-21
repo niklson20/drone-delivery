@@ -1,0 +1,106 @@
+using Contracts;
+using Domain;
+using Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Client.Controllers;
+
+/// <summary>
+/// Admin rute za skripte (tech.md 3): seed, stanje sistema i ključ particije. Nemaju sesiju,
+/// jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
+/// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
+/// </summary>
+[ApiController]
+[Route("api/admin")]
+public sealed class AdminController : ControllerBase
+{
+    private readonly Proxies _proxies;
+    private readonly SnapshotCollector _snapshots;
+    private readonly AppSettings _settings;
+    private readonly ILogger<AdminController> _logger;
+
+    public AdminController(Proxies proxies, SnapshotCollector snapshots, AppSettings settings, ILogger<AdminController> logger)
+    {
+        _proxies = proxies;
+        _snapshots = snapshots;
+        _settings = settings;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Početno stanje (db.md 12): <c>SeedAccountAsync</c> za svakog od 11 korisnika i <c>SeedAsync</c>
+    /// za sve 4 zone (tech.md 4). Ponovljen seed ne mijenja ništa, pa se zahtjev smije ponoviti.
+    /// </summary>
+    [HttpPost("seed")]
+    public async Task<IActionResult> Seed(CancellationToken cancellationToken)
+    {
+        var accounts = World.UserIds.Select(userId =>
+            _proxies.OrderService<IOrderService>(PartitionKeyHelper.ForAccount(userId))
+                .SeedAccountAsync(userId, World.InitialBalanceOf(userId), cancellationToken));
+        var zones = Enumerable.Range(0, World.ZoneCount).Select(zone =>
+            _proxies.DroneZone<IDroneService>(Keys.ZoneId(zone)).SeedAsync(cancellationToken));
+
+        try
+        {
+            await Task.WhenAll(accounts.Concat(zones));
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Seed nije uspio");
+            return Unavailable();
+        }
+
+        _logger.LogInformation("Seed završen: {AccountCount} računa, {ZoneCount} zona", World.UserCount, World.ZoneCount);
+        return Ok();
+    }
+
+    /// <summary>
+    /// Stanje sistema iz spojenog snimka svih particija (<see cref="SnapshotCollector"/>).
+    /// <c>activeSlots</c> su redovi u <c>slots</c> za tekući i buduće slotove.
+    /// </summary>
+    [HttpGet("state")]
+    public async Task<IActionResult> State(CancellationToken cancellationToken)
+    {
+        SystemSnapshot snapshot;
+        try
+        {
+            snapshot = await _snapshots.CollectAsync(cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Snimak stanja nije uspio");
+            return Unavailable();
+        }
+
+        return Ok(new AdminState
+        {
+            CurrentSlot = snapshot.CurrentSlot,
+            SlotSeconds = _settings.SlotSeconds,
+            TestMode = _settings.TestMode,
+            Accounts = snapshot.Accounts.OrderBy(a => a.UserId, StringComparer.Ordinal).ToArray(),
+            Drones = snapshot.Drones.OrderBy(d => d.DroneId, StringComparer.Ordinal).ToArray(),
+            ActiveSlots = snapshot.Slots
+                .Where(s => s.Slot >= snapshot.CurrentSlot)
+                .OrderBy(s => s.Slot)
+                .ThenBy(s => s.SectorId, StringComparer.Ordinal)
+                .ToArray(),
+            OrderCount = snapshot.Orders.Length,
+            // Do cjeline 4 orkestrator ne postoji, pa SnapshotCollector vraća 0 (zadatak 3.11).
+            ActiveSagaCount = snapshot.ActiveSagaCount,
+        });
+    }
+
+    /// <summary>Ključ particije AirspaceService-a za sektor, za failover skriptu (tech.md 11).</summary>
+    [HttpGet("partition-key")]
+    public IActionResult PartitionKey([FromQuery] string? sectorId)
+    {
+        if (!Sector.TryParse(sectorId, out var sector))
+            return BadRequest(new ApiError("invalid_destination", "Sektor mora biti u obliku x-y, sa x i y od 0 do 9."));
+
+        return Ok(new PartitionKeyResponse(PartitionKeyHelper.ForSector(Keys.SectorId(sector))));
+    }
+
+    private ObjectResult Unavailable() =>
+        StatusCode(StatusCodes.Status503ServiceUnavailable,
+            new ApiError("unavailable", "Servis trenutno nije dostupan. Pokušajte ponovo."));
+}
