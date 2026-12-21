@@ -91,7 +91,7 @@ Zadaci 3.3a i 3.3b mijenjaju isti servis, pa se rade redom, a ne paralelno.
 
 ### Client i skripte
 
-- [ ] **3.10 Snimci svih particija.** `SnapshotCollector` u `Infrastructure` skuplja snimke tri servisa sa svih particija, preko liste particija iz `Infrastructure.Proxies`, i spaja ih u `SystemSnapshot`. Isti kod koriste Client i integracioni testovi. Od cjeline 4 uključuje i orkestrator.
+- [x] **3.10 Snimci svih particija.** `SnapshotCollector` u `Infrastructure` skuplja snimke tri servisa sa svih particija, preko liste particija iz `Infrastructure.Proxies`, i spaja ih u `SystemSnapshot`. Isti kod koriste Client i integracioni testovi. Od cjeline 4 uključuje i orkestrator.
   Provjera (int.): spojeni snimak sadrži svih 11 računa iz seed-a i 12 dronova, a nijedan red se ne pojavljuje dva puta. Računi testnih korisnika su dozvoljeni.
 - [ ] **3.11 Admin rute.** `/api/admin/seed`, `/api/admin/state` i `/api/admin/partition-key`, po tech.md 3. Do cjeline 4 `activeSagaCount` je 0, bez poziva orkestratoru.
   Provjera: `partition-key?sectorId=4-3` vraća `-535634175959103844`.

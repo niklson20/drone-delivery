@@ -89,7 +89,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 3.7 | Reserve i Release | 3.1 | da | [x] |
 | 3.8 | CloseSector, ConfirmEntry, GetClosures | 3.7 | da | [x] |
 | 3.9 | Trka rezervacije i zatvaranja | 3.8 | da | [x] |
-| 3.10 | Snimci svih particija | 3.2, 3.5, 3.7, 2.8a | da | [ ] |
+| 3.10 | Snimci svih particija | 3.2, 3.5, 3.7, 2.8a | da | [x] |
 | 3.11 | Admin rute | 3.10 | da | [ ] |
 | 3.12 | common.ps1 i seed.ps1 | 3.11 | da | [ ] |
 | 3.13 | Client ostaje na svom čvoru | 1.6, 1.7 | da | [ ] |
