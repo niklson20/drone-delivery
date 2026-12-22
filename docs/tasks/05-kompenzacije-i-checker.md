@@ -63,7 +63,7 @@ Redoslijed i paralelan rad:
 - [x] **5.5 Checker kao ruta.** GET `/api/admin/invariants` po tech.md 3 i 10: broj aktivnih saga prije i poslije snimka, `SnapshotCollector` i `InvariantChecker`.
   Zavisi od: 2.8b, 2.8c i 4.3.
   Provjera (int.): dok je saga u toku, `final` je false. Poslije njenog kraja `final` je true i nema kršenja. Test gleda samo kršenja svoje narudžbe, svog korisnika i svih dronova, jer testovi iz cjeline 3 na istoj instalaciji ostavljaju rezervacije bez sage; ruta uvijek vraća kršenja cijelog snimka (odluka uz 5.5, 22.12.2026.).
-- [ ] **5.6 invarijante.ps1.**
+- [x] **5.6 invarijante.ps1.**
   - Parametar `-TimeoutSeconds`, podrazumijevano 600.
   - Svake sekunde čita `/api/admin/state` dok `activeSagaCount` ne bude 0, zatim poziva `/api/admin/invariants`. Ako `final` nije true, ponovo čeka, najviše 3 puta.
   - Ispisuje „Kršenja: 0" ili tabelu sa pravilom, subjektom i detaljima.
