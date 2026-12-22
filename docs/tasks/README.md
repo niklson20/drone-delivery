@@ -104,7 +104,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 5.2 | Konačna stanja na klasteru | 5.1, 5.3, 5.4 | da | [x] |
 | 5.3 | Otkazivanje | 4.3, 4.5 | da | [x] |
 | 5.4 | Testni režim | 4.3, 4.5 | da | [x] |
-| 5.5 | Checker kao ruta | 2.8b, 2.8c, 4.3 | da | [ ] |
+| 5.5 | Checker kao ruta | 2.8b, 2.8c, 4.3 | da | [x] |
 | 5.6 | invarijante.ps1 | 5.5 | da | [ ] |
 | 5.7 | kompenzacije.ps1 | 5.2, 5.6 | da | [ ] |
 | 5.8 | dupli-klik.ps1 | 4.5, 5.6 | da | [ ] |

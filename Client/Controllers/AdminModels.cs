@@ -33,3 +33,22 @@ public sealed record AdminState
 
     public int ActiveSagaCount { get; init; }
 }
+
+/// <summary>Odgovor GET <c>/api/admin/invariants</c> (tech.md 3 i 10).</summary>
+public sealed record InvariantsResponse
+{
+    /// <summary>true samo ako nije bilo aktivnih saga ni prije, ni poslije, ni u samom snimku.</summary>
+    public bool Final { get; init; }
+
+    public int ActiveSagasBefore { get; init; }
+
+    public int ActiveSagasAfter { get; init; }
+
+    /// <summary>Tekući slot u trenutku snimanja.</summary>
+    public long CurrentSlot { get; init; }
+
+    public DateTime CheckedAt { get; init; }
+
+    /// <summary>Kršenja iz checker-a, bez izmjene; ispisuju se i kada rezultat nije konačan.</summary>
+    public required Violation[] Violations { get; init; }
+}

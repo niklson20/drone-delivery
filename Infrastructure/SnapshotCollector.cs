@@ -63,4 +63,16 @@ public sealed class SnapshotCollector
             CurrentSlot = currentSlot,
         };
     }
+
+    /// <summary>
+    /// Broj aktivnih saga na svim particijama orkestratora. Čita se prije i poslije <see cref="CollectAsync"/>,
+    /// jer snimak nije atomski (tech.md 10).
+    /// </summary>
+    public async Task<int> CountActiveSagasAsync(CancellationToken cancellationToken)
+    {
+        var keys = await _proxies.Int64PartitionKeysAsync(Proxies.OrchestratorUri);
+        var snapshots = await Task.WhenAll(keys.Select(key =>
+            _proxies.Orchestrator<IDeliveryOrchestrator>(key).GetSnapshotAsync(cancellationToken)));
+        return snapshots.Sum(s => s.ActiveSagaCount);
+    }
 }

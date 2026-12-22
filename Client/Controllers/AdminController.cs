@@ -7,9 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Admin rute za skripte (tech.md 3): seed, stanje sistema, ključ particije, saga i pauza slanja iz
-/// <c>stormOutbox</c>. Nemaju sesiju,
-/// jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
+/// Admin rute za skripte (tech.md 3): seed, stanje sistema, checker, ključ particije, saga i pauza
+/// slanja iz <c>stormOutbox</c>. Nemaju sesiju, jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
 /// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
 /// </summary>
 [ApiController]
@@ -18,13 +17,16 @@ public sealed class AdminController : ControllerBase
 {
     private readonly Proxies _proxies;
     private readonly SnapshotCollector _snapshots;
+    private readonly ISlotClock _clock;
     private readonly AppSettings _settings;
     private readonly ILogger<AdminController> _logger;
 
-    public AdminController(Proxies proxies, SnapshotCollector snapshots, AppSettings settings, ILogger<AdminController> logger)
+    public AdminController(
+        Proxies proxies, SnapshotCollector snapshots, ISlotClock clock, AppSettings settings, ILogger<AdminController> logger)
     {
         _proxies = proxies;
         _snapshots = snapshots;
+        _clock = clock;
         _settings = settings;
         _logger = logger;
     }
@@ -88,6 +90,39 @@ public sealed class AdminController : ControllerBase
                 .ToArray(),
             OrderCount = snapshot.Orders.Length,
             ActiveSagaCount = snapshot.ActiveSagaCount,
+        });
+    }
+
+    /// <summary>
+    /// Checker nad snimkom svih particija (tech.md 10). Snimak nije atomski, pa se broj aktivnih saga čita
+    /// prije i poslije njega; rezultat je konačan samo ako je oba puta 0, i ako je 0 u samom snimku (db.md 11).
+    /// </summary>
+    [HttpGet("invariants")]
+    public async Task<IActionResult> Invariants(CancellationToken cancellationToken)
+    {
+        int before, after;
+        SystemSnapshot snapshot;
+        try
+        {
+            before = await _snapshots.CountActiveSagasAsync(cancellationToken);
+            snapshot = await _snapshots.CollectAsync(cancellationToken);
+            after = await _snapshots.CountActiveSagasAsync(cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Snimak za checker nije uspio");
+            return Unavailable();
+        }
+
+        var result = InvariantChecker.Check(snapshot);
+        return Ok(new InvariantsResponse
+        {
+            Final = before == 0 && after == 0 && result.IsFinal,
+            ActiveSagasBefore = before,
+            ActiveSagasAfter = after,
+            CurrentSlot = snapshot.CurrentSlot,
+            CheckedAt = _clock.UtcNow,
+            Violations = result.Violations,
         });
     }
 

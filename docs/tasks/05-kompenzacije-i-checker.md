@@ -60,9 +60,9 @@ Redoslijed i paralelan rad:
   - (int.) U testnom režimu `X-Fail-Step: 5` i `X-Reserve-Delay-Ms: -1` daju 400 `invalid_test_header`.
   - (int.) U testnom režimu `X-Reserve-Delay-Ms: 1000` produžava rezervaciju za (4, 3) za bar 2 s.
   - (int., TestModeOff) Narudžba sa `X-Fail-Step: 2` je isporučena, a `/api/admin/storm-outbox` vraća 409.
-- [ ] **5.5 Checker kao ruta.** GET `/api/admin/invariants` po tech.md 3 i 10: broj aktivnih saga prije i poslije snimka, `SnapshotCollector` i `InvariantChecker`.
+- [x] **5.5 Checker kao ruta.** GET `/api/admin/invariants` po tech.md 3 i 10: broj aktivnih saga prije i poslije snimka, `SnapshotCollector` i `InvariantChecker`.
   Zavisi od: 2.8b, 2.8c i 4.3.
-  Provjera (int.): dok je saga u toku, `final` je false. Poslije njenog kraja `final` je true i nema kršenja.
+  Provjera (int.): dok je saga u toku, `final` je false. Poslije njenog kraja `final` je true i nema kršenja. Test gleda samo kršenja svoje narudžbe, svog korisnika i svih dronova, jer testovi iz cjeline 3 na istoj instalaciji ostavljaju rezervacije bez sage; ruta uvijek vraća kršenja cijelog snimka (odluka uz 5.5, 22.12.2026.).
 - [ ] **5.6 invarijante.ps1.**
   - Parametar `-TimeoutSeconds`, podrazumijevano 600.
   - Svake sekunde čita `/api/admin/state` dok `activeSagaCount` ne bude 0, zatim poziva `/api/admin/invariants`. Ako `final` nije true, ponovo čeka, najviše 3 puta.
