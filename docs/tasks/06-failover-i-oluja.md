@@ -49,7 +49,7 @@ Redoslijed i paralelan rad:
   - narudžba postaje vraćena
   - nijedan par iz `Visited` nije zatvoren (invarijanta 4)
   - poslije nastavka slanja obavještenje stiže i zanemaruje se, a stanje se ne mijenja
-- [ ] **6.5 Granica slota.** `Domain.ClosureWindow.Plan` i njegova upotreba u CloseSector (tech.md 7).
+- [x] **6.5 Granica slota.** `Domain.ClosureWindow.Plan` i njegova upotreba u CloseSector (tech.md 7).
   Zavisi od: 3.8.
   Provjera:
   - (`Tests`) ako je F počeo između dva čitanja sata, Plan traži ponavljanje, a novo zatvaranje počinje od F + 1; ako nije, interval je [F, F + Slots − 1]

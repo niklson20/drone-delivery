@@ -311,11 +311,11 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
         if (existing.HasValue)
             return ResultOf(CloseSectorOutcome.Existing, existing.Value);
 
-        var fromSlot = _clock.CurrentSlot + 1;
-        var toSlot = fromSlot + request.Slots - 1;
+        var slotBeforeLocking = _clock.CurrentSlot;
+        var toLock = ClosureWindow.After(slotBeforeLocking, request.Slots);
 
         var cells = new List<SlotCell>(request.Slots);
-        for (var slot = fromSlot; slot <= toSlot; slot++)
+        for (var slot = toLock.FromSlot; slot <= toLock.ToSlot; slot++)
         {
             var cell = await slots.TryGetValueAsync(tx, Keys.SlotKey(request.SectorId, slot), LockMode.Update,
                 LockTimeout, cancellationToken);
@@ -324,7 +324,7 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
 
         // Tek kada su svi redovi zaključani: slot koji je već počeo se ne zatvara (tech.md 7).
         var lockedAt = _clock.UtcNow;
-        if (_clock.SlotOf(lockedAt) >= fromSlot)
+        if (ClosureWindow.Plan(slotBeforeLocking, _clock.SlotOf(lockedAt), request.Slots) is not { } window)
             return null;
 
         // Kod zatvaranja koja se preklapaju ostaje prvi ClosureId (db.md 6).
@@ -357,8 +357,8 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
         {
             ClosureId = request.ClosureId,
             SectorId = request.SectorId,
-            FromSlot = fromSlot,
-            ToSlot = toSlot,
+            FromSlot = window.FromSlot,
+            ToSlot = window.ToSlot,
             AffectedOrders = notices.Select(n => n.OrderId).Distinct().Count(),
             CreatedAt = lockedAt,
         };
