@@ -36,7 +36,7 @@ Redoslijed i paralelan rad:
   - StormReturning poziva Abort, zatim Release samo za parove iza k, obrnutim redom, pa StormRefund
   - Abort AlreadyDelivered vodi u isporučenu, bez povrata
   - signal Aborted vodi istim putem
-- [ ] **6.3 Oluja na klasteru.** Abort u DroneService-u po tech.md 7, sa EnterSector koji ne upisuje sektor dvaput.
+- [x] **6.3 Oluja na klasteru.** Abort u DroneService-u po tech.md 7, sa EnterSector koji ne upisuje sektor dvaput.
   Zavisi od: 6.1, 6.2 i 4.4.
   Provjera (int.):
   - **Prije polijetanja:** zatvaranje sektora na ruti narudžbe u WaitingTakeoff vodi u otkazanu sa razlogom Storm. Novac je vraćen kroz `refund`, a dron i svi slotovi su oslobođeni.

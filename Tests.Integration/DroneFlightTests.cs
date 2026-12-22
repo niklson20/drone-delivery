@@ -6,7 +6,8 @@ using Xunit;
 namespace Tests.Integration;
 
 /// <summary>
-/// Polijetanje, let, isporuka i povratak u DroneService-u (zadatak 4.4, db.md 5, tech.md 6.2 i 6.3).
+/// Polijetanje, let, isporuka i povratak u DroneService-u (zadatak 4.4, db.md 5, tech.md 6.2 i 6.3), i
+/// prekid leta (zadatak 6.3, tech.md 7).
 /// Let se pokreće direktnim pozivima, bez sage: Assign, Reserve svih parova, pa TakeOff u prozoru.
 /// Testovi koriste zonu 3 i sektore (8, 7) i (8, 8), koje drugi testovi ne koriste. Svaki test na
 /// početku provjeri da zona ima 3 slobodna drona, a na kraju čeka da se dron vrati, odnosno oslobodi
@@ -25,6 +26,9 @@ public sealed class DroneFlightTests
 
     /// <summary>Koliko puta se let ponavlja kada FinishReturn stigne prije provjere (posljednji test).</summary>
     private const int ReturningAttempts = 3;
+
+    /// <summary>Broj istovremenih poziva Abort za isti let.</summary>
+    private const int ParallelAborts = 10;
 
     // Iz baze (7, 7): (8, 8) ima d = 2, a (8, 7) d = 1.
     private static readonly string[] TwoSectorRoute = RoutePlanner.Plan(new Sector(8, 8)).Plan!.SectorIds();
@@ -184,6 +188,79 @@ public sealed class DroneFlightTests
             await ReleaseAllAsync([.. others, next]);
             await AssertZoneHasThreeFreeDronesAsync();
         }
+    }
+
+    /// <summary>
+    /// Petlja leta sama prekida let kada je sljedeći sektor zatvoren (tech.md 6.3 i 7). Let nema sagu, pa
+    /// orkestrator zanemaruje obavještenje o oluji i niko ne poziva Abort.
+    /// </summary>
+    [Fact]
+    [Trait("Zadatak", "6.3")]
+    public async Task FlightLoopAbortsBeforeClosedSector()
+    {
+        await AssertZoneHasThreeFreeDronesAsync();
+        var orderId = NewOrderId();
+        var route = TwoSectorRoute;
+        var (droneId, departureSlot) = await TakeOffInWindowAsync(orderId, route);
+
+        var closureId = Keys.ClosureId(Guid.NewGuid());
+        var closure = await Cluster.RetryAsync(() => Airspace(route[1]).CloseSectorAsync(
+            new CloseSectorRequest { ClosureId = closureId, SectorId = route[1], Slots = 1 }, CancellationToken.None));
+        Assert.Equal((departureSlot + 1, 1), (closure.FromSlot, closure.AffectedOrders));
+
+        await Cluster.WaitUntilAsync(
+            async () => (await SnapshotAsync()).Flights.Single(f => f.OrderId == orderId).State == FlightState.Aborted,
+            $"let {orderId} je prekinut");
+
+        await AssertAbortedAsync(orderId, route, departureSlot, k: 1, closureId);
+        Assert.Equal(DroneReleaseOutcome.NotAllowed, (await ReleaseAsync(orderId)).Outcome);
+        await Cluster.WaitUntilAsync(
+            async () => !(await SnapshotAsync()).DroneOutbox.Any(e => e.OrderId == orderId),
+            $"događaj Aborted za {orderId} je obrisan iz droneOutbox");
+
+        // Povratak traje k slotova, pa je dron slobodan od s0 + 2k.
+        await WaitUntilFreeAsync(droneId, departureSlot + 2);
+        await DelayUntilSlotAsync(closure.ToSlot + 1);
+    }
+
+    /// <summary>
+    /// Istovremeni Abort na samom početku slota s0 + 1, kada i petlja upisuje drugi sektor: svi prvo
+    /// nadoknade ulazak, pa je k = 2, a sektor je upisan jednom (tech.md 7).
+    /// </summary>
+    [Fact]
+    [Trait("Zadatak", "6.3")]
+    public async Task ParallelAbortsAtSlotStartCatchUpAndEnterSectorOnce()
+    {
+        await AssertZoneHasThreeFreeDronesAsync();
+        var orderId = NewOrderId();
+        var route = TwoSectorRoute;
+        var (droneId, departureSlot) = await TakeOffInWindowAsync(orderId, route);
+
+        var closureId = Keys.ClosureId(Guid.NewGuid());
+        await DelayUntilSlotAsync(departureSlot + 1);
+        var results = await Task.WhenAll(Enumerable.Range(0, ParallelAborts).Select(_ =>
+            Cluster.RetryAsync(() => Drones().AbortAsync(orderId, closureId, CancellationToken.None))));
+
+        var freeAtSlot = departureSlot + 4;
+        Assert.All(results, r => Assert.Equal(
+            (AbortOutcome.Aborted, (int?)2, (long?)freeAtSlot), (r.Outcome, r.K, r.FreeAtSlot)));
+        await AssertAbortedAsync(orderId, route, departureSlot, k: 2, closureId);
+
+        await WaitUntilFreeAsync(droneId, freeAtSlot);
+    }
+
+    private async Task AssertAbortedAsync(string orderId, string[] route, long departureSlot, int k, string closureId)
+    {
+        var snapshot = await SnapshotAsync();
+        var flight = Assert.Single(snapshot.Flights, f => f.OrderId == orderId);
+        Assert.Equal((FlightState.Aborted, closureId), (flight.State, flight.AbortClosureId));
+        Assert.Equal(
+            route.Take(k).Select((sectorId, i) => new SectorPass { SectorId = sectorId, Slot = departureSlot + i }),
+            flight.Visited);
+        Assert.Equal(AssignmentState.Flown, Assert.Single(snapshot.Assignments, a => a.OrderId == orderId).State);
+
+        // Dron se vraća ili je već slobodan; nijedan više ne nosi ovu narudžbu.
+        Assert.DoesNotContain(snapshot.Drones, d => d.OrderId == orderId);
     }
 
     /// <summary>

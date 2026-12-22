@@ -439,7 +439,7 @@ DroneService na početku svakog slota, za svaki let:
 Ishodi ConfirmEntry u petlji:
 
 - Open: EnterSector.
-- Closed: Abort (cjelina 6). Do zadatka 6.3 let ostaje kakav jeste, bez upisa sektora u `Visited`, a petlja upisuje upozorenje u log i provjerava ponovo u sljedećem otkucaju (odluka uz 4.4, 21.12.2026.).
+- Closed: Abort (7), bez upisa sektora u `Visited`.
 - NotReserved: greška u kodu. Let ostaje kakav jeste i greška se upisuje u log (5.5).
 
 Poziv koji ne uspije ponavlja se u sljedećem otkucaju, bez posebnog razmaka. To je dozvoljeno ponavljanje iz T6, kao i kod outbox petlji. Svaki let je u svojoj transakciji, pa jedan neuspješan let ne zadržava ostale.

@@ -14,7 +14,7 @@ namespace DroneService;
 /// <summary>
 /// Dronovi, dodjele i letovi jedne zone (db.md 5). Particija je imenovana, <c>zone-{n}</c>, i iz
 /// njenog imena se čita zona. Seed i GetSnapshot (zadatak 3.5), Assign i Release (3.6), TakeOff i
-/// petlja leta sa isporukom, povratkom i <c>droneOutbox</c> (4.4); Abort dolazi u 6.3.
+/// petlja leta sa isporukom, povratkom i <c>droneOutbox</c> (4.4), i Abort (6.3).
 /// </summary>
 internal sealed class DroneService : StatefulService, IDroneService
 {
@@ -25,6 +25,9 @@ internal sealed class DroneService : StatefulService, IDroneService
 
     /// <summary>Ruta ima od 1 do 4 sektora (db.md 5).</summary>
     private const int MaxRouteLength = 4;
+
+    /// <summary>Koliko puta Abort nadoknađuje ulaske ako novi slot počne prije njegove transakcije.</summary>
+    private const int MaxAbortAttempts = 3;
 
     // Čekanje na zaključan red traje najviše 2 s (tech.md 4).
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
@@ -277,8 +280,36 @@ internal sealed class DroneService : StatefulService, IDroneService
         return new TakeOffResult { Outcome = outcome };
     }
 
-    public Task<AbortResult> AbortAsync(string orderId, string closureId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Abort dolazi u zadatku 6.3.");
+    public async Task<AbortResult> AbortAsync(string orderId, string closureId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(orderId);
+        ArgumentException.ThrowIfNullOrEmpty(closureId);
+
+        for (var attempt = 1; attempt <= MaxAbortAttempts; attempt++)
+        {
+            var flight = await ReadFlightAsync(orderId, cancellationToken);
+            if (flight is null)
+            {
+                _logger.LogWarning("Abort {OrderId} u zoni {ZoneId}: let ne postoji", orderId, Keys.ZoneId(Zone));
+                return new AbortResult { Outcome = AbortOutcome.NotFound };
+            }
+
+            // Prvo se nadoknade ulasci do tekućeg slota, van transakcije, pa su k i povratak tačni
+            // (tech.md 7). Let se tu može i isporučiti, ili prekinuti zbog zatvorenog sektora.
+            await FlyAsync(flight, cancellationToken);
+
+            var result = await TryAbortAsync(orderId, closureId, closedEntry: null, cancellationToken);
+            if (result is not null)
+            {
+                _logger.LogInformation("Abort {OrderId}, zatvaranje {ClosureId}: {Outcome}, k {K}, dron slobodan od slota {FreeAtSlot}",
+                    orderId, closureId, result.Outcome, result.K, result.FreeAtSlot);
+                return result;
+            }
+        }
+
+        // Nema poslovnog ishoda: saga ponavlja isti poziv (tech.md 5.5).
+        throw new InvalidOperationException($"Ulasci leta {orderId} nisu nadoknađeni ni iz {MaxAbortAttempts}. pokušaja.");
+    }
 
     public async Task<DroneServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {
@@ -376,10 +407,12 @@ internal sealed class DroneService : StatefulService, IDroneService
                             continue;
 
                         case ConfirmEntryOutcome.Closed:
-                            // Abort dolazi u 6.3; do tada let ostaje kakav jeste (tech.md 6.3, odluka uz 4.4).
-                            _logger.LogWarning(
-                                "Let {OrderId}, dron {DroneId}: sektor {SectorId} u slotu {Slot} je zatvoren ({ClosureId}); prekid leta dolazi u 6.3",
+                            _logger.LogInformation(
+                                "Let {OrderId}, dron {DroneId}: sektor {SectorId} u slotu {Slot} je zatvoren ({ClosureId}); let se prekida",
                                 current.OrderId, current.DroneId, check.SectorId, check.Slot, entry.ClosureId);
+                            var closureId = entry.ClosureId
+                                ?? throw new InvalidOperationException("Uz ConfirmEntry Closed mora doći closureId.");
+                            await TryAbortAsync(current.OrderId, closureId, check, cancellationToken);
                             return;
 
                         default:
@@ -432,47 +465,122 @@ internal sealed class DroneService : StatefulService, IDroneService
     /// </summary>
     private async Task DeliverAsync(string orderId, CancellationToken cancellationToken)
     {
+        using var tx = StateManager.CreateTransaction();
+        var locked = await LockFlightAsync(tx, orderId, cancellationToken);
+
+        // Let je u međuvremenu možda već završen; ponovo se odlučuje nad zaključanim redom.
+        if (FlightDecider.Next(locked.Flight, _clock.CurrentSlot) is not FlightDecision.Deliver)
+            return;
+
+        var delivered = locked.Flight with { State = FlightState.Delivered };
+        var freeAtSlot = FlightMath.FreeAtSlotAfterDelivery(delivered.DepartureSlot, delivered.Route.Length);
+        await EndFlightAsync(tx, locked, delivered, freeAtSlot, Keys.DeliveredEventKey(orderId),
+            new DroneEvent { OrderId = orderId, Type = DroneEventType.Delivered, AbortK = null, ClosureId = null },
+            cancellationToken);
+
+        _logger.LogInformation("Let {OrderId}, dron {DroneId}: isporučeno u slotu {Slot}, dron slobodan od slota {FreeAtSlot}",
+            orderId, delivered.DroneId, _clock.CurrentSlot, freeAtSlot);
+    }
+
+    /// <summary>
+    /// Transakcija Abort (db.md 5): let Aborted, dron Returning sa FreeAtSlot = s0 + 2k i bez OrderId,
+    /// dodjela Flown i događaj Aborted u <c>droneOutbox</c>. Za završen let samo vraća njegov ishod.
+    /// <paramref name="closedEntry"/> je ulazak za koji je ConfirmEntry vratio Closed, a null kada let prekida
+    /// orkestrator. Vraća null, bez upisa, ako let ima drugi dospio ulazak ili isporuku: tada k još nije tačan.
+    /// </summary>
+    private async Task<AbortResult?> TryAbortAsync(string orderId, string closureId,
+        FlightDecision.CheckSector? closedEntry, CancellationToken cancellationToken)
+    {
+        using var tx = StateManager.CreateTransaction();
+        var locked = await LockFlightAsync(tx, orderId, cancellationToken);
+        var flight = locked.Flight;
+
+        if (flight.State == FlightState.Delivered)
+            return new AbortResult { Outcome = AbortOutcome.AlreadyDelivered };
+
+        // Dron je u k-tom sektoru; ponovljen Abort vraća isti k.
+        var k = flight.Visited.Length;
+        var freeAtSlot = FlightMath.FreeAtSlotAfterAbort(flight.DepartureSlot, k);
+        var result = new AbortResult { Outcome = AbortOutcome.Aborted, K = k, FreeAtSlot = freeAtSlot };
+        if (flight.State == FlightState.Aborted)
+            return result;
+
+        // Sat se čita tek poslije zaključavanja: novi slot je možda počeo poslije nadoknade ulazaka.
+        var next = FlightDecider.Next(flight, _clock.CurrentSlot);
+        if (next is not FlightDecision.Wait && next != closedEntry)
+            return null;
+
+        await EndFlightAsync(tx, locked, flight with { State = FlightState.Aborted, AbortClosureId = closureId },
+            freeAtSlot, Keys.AbortedEventKey(orderId),
+            new DroneEvent { OrderId = orderId, Type = DroneEventType.Aborted, AbortK = k, ClosureId = closureId },
+            cancellationToken);
+
+        _logger.LogInformation("Let {OrderId}, dron {DroneId}: prekinut u {K}. sektoru zbog zatvaranja {ClosureId}, dron slobodan od slota {FreeAtSlot}",
+            orderId, flight.DroneId, k, closureId, freeAtSlot);
+        return result;
+    }
+
+    /// <summary>Let bez zaključavanja za izmjenu, ili null ako ne postoji.</summary>
+    private async Task<Flight?> ReadFlightAsync(string orderId, CancellationToken cancellationToken)
+    {
+        var flights = await StateManager.GetOrAddAsync<IReliableDictionary<string, Flight>>(FlightsDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+        var flight = await flights.TryGetValueAsync(tx, orderId, LockTimeout, cancellationToken);
+        return flight.HasValue ? flight.Value : null;
+    }
+
+    /// <summary>Let sa svojom dodjelom i dronom, zaključani u istoj transakciji.</summary>
+    private sealed record LockedFlight(Assignment Assignment, Drone Drone, Flight Flight);
+
+    /// <summary>
+    /// Zaključava redove postojećeg leta redom dodjela, dron, pa let (db.md 5). Let se ne briše, pa red koji
+    /// nedostaje znači grešku u kodu.
+    /// </summary>
+    private async Task<LockedFlight> LockFlightAsync(ITransaction tx, string orderId, CancellationToken cancellationToken)
+    {
+        var drones = await StateManager.GetOrAddAsync<IReliableDictionary<string, Drone>>(DronesDictionary);
+        var assignments = await StateManager.GetOrAddAsync<IReliableDictionary<string, Assignment>>(AssignmentsDictionary);
+        var flights = await StateManager.GetOrAddAsync<IReliableDictionary<string, Flight>>(FlightsDictionary);
+
+        var assignment = await assignments.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+        if (!assignment.HasValue || assignment.Value.DroneId is not { } droneId)
+            throw new InvalidOperationException($"Let {orderId} nema dodjelu sa dronom.");
+
+        var drone = await drones.TryGetValueAsync(tx, droneId, LockMode.Update, LockTimeout, cancellationToken);
+        var flight = await flights.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
+        if (!drone.HasValue || !flight.HasValue)
+            throw new InvalidOperationException($"Let {orderId} ili njegov dron {droneId} ne postoji.");
+
+        return new LockedFlight(assignment.Value, drone.Value, flight.Value);
+    }
+
+    /// <summary>
+    /// Zajednički kraj isporuke i prekida (db.md 5 i 9): završen let, dron Returning bez OrderId, dodjela
+    /// Flown i događaj u <c>droneOutbox</c>, pa Commit.
+    /// </summary>
+    private async Task EndFlightAsync(ITransaction tx, LockedFlight locked, Flight ended, long freeAtSlot,
+        string eventKey, DroneEvent droneEvent, CancellationToken cancellationToken)
+    {
+        var (assignment, drone, _) = locked;
+        var orderId = ended.OrderId;
+        if (drone.Status != DroneStatus.InFlight || drone.OrderId != orderId || assignment.State != AssignmentState.Active)
+            throw new InvalidOperationException(
+                $"Let {orderId} je InFlight, a dron {drone.DroneId} ili dodjela nisu u letu za tu narudžbu (invarijanta 2).");
+
         var drones = await StateManager.GetOrAddAsync<IReliableDictionary<string, Drone>>(DronesDictionary);
         var assignments = await StateManager.GetOrAddAsync<IReliableDictionary<string, Assignment>>(AssignmentsDictionary);
         var flights = await StateManager.GetOrAddAsync<IReliableDictionary<string, Flight>>(FlightsDictionary);
         var outbox = await StateManager.GetOrAddAsync<IReliableDictionary<string, DroneEvent>>(OutboxDictionary);
 
-        using var tx = StateManager.CreateTransaction();
-
-        // Redoslijed zaključavanja: dodjela, dron, pa let (db.md 5).
-        var assignment = await assignments.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
-        if (!assignment.HasValue || assignment.Value.DroneId is null)
-            throw new InvalidOperationException($"Let {orderId} nema dodjelu sa dronom.");
-
-        var droneId = assignment.Value.DroneId;
-        var drone = await drones.TryGetValueAsync(tx, droneId, LockMode.Update, LockTimeout, cancellationToken);
-        var flight = await flights.TryGetValueAsync(tx, orderId, LockMode.Update, LockTimeout, cancellationToken);
-
-        // Let je u međuvremenu možda već završen; ponovo se odlučuje nad zaključanim redom.
-        if (!flight.HasValue || FlightDecider.Next(flight.Value, _clock.CurrentSlot) is not FlightDecision.Deliver)
-            return;
-
-        if (drone is not { HasValue: true, Value.Status: DroneStatus.InFlight } || drone.Value.OrderId != orderId
-            || assignment.Value.State != AssignmentState.Active)
-            throw new InvalidOperationException(
-                $"Let {orderId} je InFlight, a dron {droneId} ili dodjela nisu u letu za tu narudžbu (invarijanta 2).");
-
-        var delivered = flight.Value with { State = FlightState.Delivered };
-        var freeAtSlot = FlightMath.FreeAtSlotAfterDelivery(delivered.DepartureSlot, delivered.Route.Length);
-
-        await flights.SetAsync(tx, orderId, delivered, LockTimeout, cancellationToken);
-        await drones.SetAsync(tx, droneId,
-            drone.Value with { Status = DroneStatus.Returning, OrderId = null, FreeAtSlot = freeAtSlot },
+        await flights.SetAsync(tx, orderId, ended, LockTimeout, cancellationToken);
+        await drones.SetAsync(tx, drone.DroneId,
+            drone with { Status = DroneStatus.Returning, OrderId = null, FreeAtSlot = freeAtSlot },
             LockTimeout, cancellationToken);
-        await assignments.SetAsync(tx, orderId, assignment.Value with { State = AssignmentState.Flown },
+        await assignments.SetAsync(tx, orderId, assignment with { State = AssignmentState.Flown },
             LockTimeout, cancellationToken);
-        await outbox.SetAsync(tx, Keys.DeliveredEventKey(orderId),
-            new DroneEvent { OrderId = orderId, Type = DroneEventType.Delivered, AbortK = null, ClosureId = null },
-            LockTimeout, cancellationToken);
+        await outbox.SetAsync(tx, eventKey, droneEvent, LockTimeout, cancellationToken);
         await tx.CommitAsync();
-
-        _logger.LogInformation("Let {OrderId}, dron {DroneId}: isporučeno u slotu {Slot}, dron slobodan od slota {FreeAtSlot}",
-            orderId, droneId, _clock.CurrentSlot, freeAtSlot);
     }
 
     /// <summary>Posao 2, FinishReturn (db.md 5): dron Returning sa FreeAtSlot ≤ tekući slot postaje Free.</summary>
