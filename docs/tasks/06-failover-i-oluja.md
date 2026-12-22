@@ -20,7 +20,7 @@ Redoslijed i paralelan rad:
 
 ### Oluja
 
-- [ ] **6.1 Slanje iz stormOutbox.** Petlja u AirspaceService-u i `NotifyStormAsync` u orkestratoru (tech.md 7), sa pauzom u testnom režimu.
+- [x] **6.1 Slanje iz stormOutbox.** Petlja u AirspaceService-u i `NotifyStormAsync` u orkestratoru (tech.md 7), sa pauzom u testnom režimu.
   Zavisi od: 3.8 i 4.3.
   Testovi iz 3.8 i 3.9 čitaju redove iz `stormOutbox`, koje petlja sada briše. Zato prije zatvaranja pauziraju slanje sa `SetStormOutboxPausedAsync`, a na kraju ga ponovo uključe.
   Provjera (int.):

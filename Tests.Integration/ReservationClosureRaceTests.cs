@@ -14,7 +14,7 @@ namespace Tests.Integration;
 /// jednom slotu koristi samo jednom. Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
 /// </summary>
 [Trait("Zadatak", "3.9")]
-public sealed class ReservationClosureRaceTests
+public sealed class ReservationClosureRaceTests : IAsyncLifetime
 {
     private const string DroneId = "z0-d1";
 
@@ -37,6 +37,11 @@ public sealed class ReservationClosureRaceTests
     private readonly ITestOutputHelper _output;
 
     public ReservationClosureRaceTests(ITestOutputHelper output) => _output = output;
+
+    // Provjere čitaju redove iz stormOutbox, pa slanje miruje dok test traje (zadatak 6.1).
+    public Task InitializeAsync() => Cluster.SetStormOutboxPausedAsync(_proxies, paused: true);
+
+    public Task DisposeAsync() => Cluster.SetStormOutboxPausedAsync(_proxies, paused: false);
 
     [Fact]
     public async Task ConcurrentReserveAndCloseOfNewPairNeverBothSucceedWithoutNotice()

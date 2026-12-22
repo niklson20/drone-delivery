@@ -12,7 +12,7 @@ namespace Tests.Integration;
 /// Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
 /// </summary>
 [Trait("Zadatak", "3.8")]
-public sealed class SectorClosureTests
+public sealed class SectorClosureTests : IAsyncLifetime
 {
     private const string DroneId = "z0-d1";
 
@@ -24,6 +24,11 @@ public sealed class SectorClosureTests
     private static readonly ISlotClock Clock = Cluster.SlotClock();
 
     private readonly Proxies _proxies = new(Cluster.CallTimeout);
+
+    // Provjere čitaju redove iz stormOutbox, pa slanje miruje dok test traje (zadatak 6.1).
+    public Task InitializeAsync() => Cluster.SetStormOutboxPausedAsync(_proxies, paused: true);
+
+    public Task DisposeAsync() => Cluster.SetStormOutboxPausedAsync(_proxies, paused: false);
 
     [Fact]
     public async Task ClosingThreeSlotsCoversNextThreeSlots()

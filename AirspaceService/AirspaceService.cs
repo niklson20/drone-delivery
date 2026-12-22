@@ -1,6 +1,7 @@
 using System.Fabric;
 using Contracts;
 using Domain;
+using Infrastructure;
 using Microsoft.Extensions.Logging;
 using Microsoft.ServiceFabric.Data;
 using Microsoft.ServiceFabric.Data.Collections;
@@ -12,7 +13,7 @@ namespace AirspaceService;
 
 /// <summary>
 /// Rezervacije parova (sektor, slot), tragovi oslobađanja, zatvaranja i obavještenja o oluji (db.md 6).
-/// Slanje iz <c>stormOutbox</c> i njegova pauza dolaze u 6.1.
+/// <c>RunAsync</c> na primarnoj replici šalje obavještenja iz <c>stormOutbox</c> orkestratoru (tech.md 7).
 /// </summary>
 internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirspaceQueries
 {
@@ -28,13 +29,21 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
     // Čekanje na zaključan red traje najviše 2 s (tech.md 4).
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
+    private readonly AppSettings _settings;
     private readonly ISlotClock _clock;
+    private readonly Proxies _proxies;
     private readonly ILogger _logger;
 
-    public AirspaceService(StatefulServiceContext context, ISlotClock clock, ILogger logger)
+    // Pauza slanja iz stormOutbox, samo u testnom režimu; nije trajna (db.md 6).
+    private volatile bool _stormOutboxPaused;
+
+    public AirspaceService(StatefulServiceContext context, AppSettings settings, ISlotClock clock, Proxies proxies,
+        ILogger logger)
         : base(context)
     {
+        _settings = settings;
         _clock = clock;
+        _proxies = proxies;
         _logger = logger;
     }
 
@@ -43,6 +52,84 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
     {
         new ServiceReplicaListener(ctx => new FabricTransportServiceRemotingListener(ctx, this))
     };
+
+    /// <summary>
+    /// Petlja primarne replike: svakih <c>OutboxTickMs</c> šalje sve iz <c>stormOutbox</c> (tech.md 7).
+    /// Poruka koja nije poslata ponavlja se u sljedećem otkucaju (T6).
+    /// </summary>
+    protected override async Task RunAsync(CancellationToken cancellationToken)
+    {
+        var tick = TimeSpan.FromMilliseconds(_settings.OutboxTickMs);
+        try
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await SendStormOutboxAsync(cancellationToken);
+                await Task.Delay(tick, cancellationToken);
+            }
+        }
+        finally
+        {
+            // Replika više nije primarna: ako to ponovo postane, slanje nije pauzirano (db.md 6).
+            _stormOutboxPaused = false;
+        }
+    }
+
+    /// <summary>
+    /// Svaka poruka iz <c>stormOutbox</c> ide orkestratoru i briše se kada odgovor bude Recorded ili
+    /// Ignored (db.md 9). Neposlata poruka ne zadržava ostale.
+    /// </summary>
+    private async Task SendStormOutboxAsync(CancellationToken cancellationToken)
+    {
+        if (_stormOutboxPaused)
+            return;
+
+        IReliableDictionary<string, StormNotice> stormOutbox;
+        KeyValuePair<string, StormNotice>[] messages;
+        try
+        {
+            stormOutbox = await StateManager.GetOrAddAsync<IReliableDictionary<string, StormNotice>>(StormOutboxDictionary);
+            using var tx = StateManager.CreateTransaction();
+            messages = await ReadAllAsync(stormOutbox, tx, KeyValuePair.Create, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Čitanje stormOutbox nije uspjelo; ponavlja se u sljedećem otkucaju");
+            return;
+        }
+
+        foreach (var (key, notice) in messages)
+        {
+            // Pauza se provjerava i poslije čitanja, pa se obavještenje upisano poslije nje sigurno ne šalje.
+            if (_stormOutboxPaused)
+                return;
+
+            try
+            {
+                // Drugi servis se poziva van transakcije (tech.md 4).
+                var result = await _proxies.Orchestrator<IDeliveryOrchestrator>(PartitionKeyHelper.ForOrder(notice.OrderId))
+                    .NotifyStormAsync(notice, cancellationToken);
+
+                using (var tx = StateManager.CreateTransaction())
+                {
+                    // Brisanje sa TryRemoveAsync (T16).
+                    await stormOutbox.TryRemoveAsync(tx, key, LockTimeout, cancellationToken);
+                    await tx.CommitAsync();
+                }
+
+                _logger.LogInformation(
+                    "Obavještenje o zatvaranju {ClosureId} za {OrderId} poslato orkestratoru: {Outcome}; obrisano iz stormOutbox",
+                    notice.ClosureId, notice.OrderId, result.Outcome);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex,
+                    "Obavještenje o zatvaranju {ClosureId} za {OrderId} nije poslato; ponavlja se u sljedećem otkucaju",
+                    notice.ClosureId, notice.OrderId);
+            }
+        }
+    }
 
     public async Task<ReserveResult> ReserveAsync(ReserveRequest request, CancellationToken cancellationToken)
     {
@@ -308,8 +395,16 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
         return all.Where(c => c.SectorId == sectorId).OrderByDescending(c => c.CreatedAt).ToArray();
     }
 
-    public Task<SetStormOutboxPausedResult> SetStormOutboxPausedAsync(bool paused, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Pauza slanja iz stormOutbox dolazi u zadatku 6.1.");
+    public Task<SetStormOutboxPausedResult> SetStormOutboxPausedAsync(bool paused, CancellationToken cancellationToken)
+    {
+        // Van testnog režima pauza se odbija i ovdje, a ne samo u Client-u (tech.md 9).
+        if (!_settings.TestMode)
+            return Task.FromResult(new SetStormOutboxPausedResult { Outcome = SetStormOutboxPausedOutcome.NotTestMode });
+
+        _stormOutboxPaused = paused;
+        _logger.LogInformation("Slanje iz stormOutbox: pauzirano {Paused}", paused);
+        return Task.FromResult(new SetStormOutboxPausedResult { Outcome = SetStormOutboxPausedOutcome.Ok });
+    }
 
     public async Task<AirspaceServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {

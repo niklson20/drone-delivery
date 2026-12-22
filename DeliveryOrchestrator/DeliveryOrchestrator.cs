@@ -10,9 +10,9 @@ using Microsoft.ServiceFabric.Services.Runtime;
 namespace DeliveryOrchestrator;
 
 /// <summary>
-/// Saga narudžbe (db.md 7, tech.md 5): Start, čitanje sage, događaji leta i snimak (zadatak 4.3), i
-/// otkazivanje (5.3). <c>RunAsync</c> na primarnoj replici pokreće <see cref="SagaRunner"/>, koji jedini
-/// mijenja red u <c>sagas</c> poslije kreiranja. Obavještenja o oluji dolaze u 6.1.
+/// Saga narudžbe (db.md 7, tech.md 5): Start, čitanje sage, događaji leta i snimak (zadatak 4.3),
+/// otkazivanje (5.3) i obavještenja o oluji (6.1). <c>RunAsync</c> na primarnoj replici pokreće
+/// <see cref="SagaRunner"/>, koji jedini mijenja red u <c>sagas</c> poslije kreiranja.
 /// </summary>
 internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestrator, ISagaQueries
 {
@@ -170,8 +170,22 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         return new RequestCancelResult { Outcome = outcome };
     }
 
-    public Task<NotifyResult> NotifyStormAsync(StormNotice notice, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Obavještenja o oluji dolaze u zadatku 6.1.");
+    public async Task<NotifyResult> NotifyStormAsync(StormNotice notice, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        if (!Keys.IsValidOrderId(notice.OrderId))
+            throw new ArgumentException("Neispravan orderId.", nameof(notice));
+        ArgumentException.ThrowIfNullOrEmpty(notice.ClosureId);
+
+        // Da li saga drži navedeni par odlučuje SagaDecider, a ne ovaj poziv (tech.md 7).
+        var (outcome, added) = await RecordSignalAsync(notice.OrderId, Keys.StormSignalKey(notice.OrderId, notice.ClosureId),
+            new Signal { Type = SignalType.Storm, At = _clock.UtcNow, Storm = notice }, cancellationToken);
+
+        _logger.LogInformation(
+            "NotifyStorm {OrderId}, zatvaranje {ClosureId}, pokušaj {Attempt}, sektor {SectorId}, slot {Slot}: {Outcome}, novi signal: {Added}",
+            notice.OrderId, notice.ClosureId, notice.Attempt, notice.SectorId, notice.Slot, outcome, added);
+        return new NotifyResult { Outcome = outcome };
+    }
 
     public async Task<NotifyResult> NotifyFlightAsync(DroneEvent droneEvent, CancellationToken cancellationToken)
     {
@@ -185,13 +199,28 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
             DroneEventType.Aborted => Keys.AbortedSignalKey(droneEvent.OrderId),
             _ => throw new ArgumentOutOfRangeException(nameof(droneEvent), droneEvent.Type, "Nepoznat događaj leta."),
         };
+
+        var (outcome, added) = await RecordSignalAsync(droneEvent.OrderId, key,
+            new Signal { Type = SignalType.Flight, At = _clock.UtcNow, Flight = droneEvent }, cancellationToken);
+
+        _logger.LogInformation("NotifyFlight {OrderId}, događaj {Event}: {Outcome}, novi signal: {Added}",
+            droneEvent.OrderId, droneEvent.Type, outcome, added);
+        return new NotifyResult { Outcome = outcome };
+    }
+
+    /// <summary>
+    /// Upisuje signal iz outbox-a za sagu koja nije Done i budi petlju. Vraća ishod i da li je signal nov.
+    /// </summary>
+    private async Task<(NotifyOutcome Outcome, bool Added)> RecordSignalAsync(string orderId, string key, Signal signal,
+        CancellationToken cancellationToken)
+    {
         var sagas = await _store.SagasAsync();
 
         using var tx = _store.CreateTransaction();
 
         // Red sage je zaključan, pa signal ne može biti upisan poslije transakcije koja upisuje Done
         // i briše signale (db.md 7).
-        var saga = await SagaStore.LockSagaAsync(sagas, tx, droneEvent.OrderId, cancellationToken);
+        var saga = await SagaStore.LockSagaAsync(sagas, tx, orderId, cancellationToken);
 
         NotifyOutcome outcome;
         var added = false;
@@ -202,12 +231,7 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         }
         else
         {
-            added = await _store.TryAddSignalAsync(tx, key, new Signal
-            {
-                Type = SignalType.Flight,
-                At = _clock.UtcNow,
-                Flight = droneEvent,
-            }, cancellationToken);
+            added = await _store.TryAddSignalAsync(tx, key, signal, cancellationToken);
             if (added)
                 await tx.CommitAsync();
 
@@ -218,9 +242,7 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         if (added)
             _runner?.Wake();
 
-        _logger.LogInformation("NotifyFlight {OrderId}, događaj {Event}: {Outcome}, novi signal: {Added}",
-            droneEvent.OrderId, droneEvent.Type, outcome, added);
-        return new NotifyResult { Outcome = outcome };
+        return (outcome, added);
     }
 
     public async Task<SagaView?> GetSagaAsync(string orderId, string userId, CancellationToken cancellationToken)

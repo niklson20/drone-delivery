@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Fabric;
 using System.Fabric.Query;
+using Contracts;
 using Domain;
+using Infrastructure;
+using Xunit;
 
 namespace Tests.Integration;
 
@@ -118,6 +121,19 @@ internal static class Cluster
             .Select(p => p.PartitionInformation)
             .OfType<Int64RangePartitionInformation>()
             .ToArray();
+    }
+
+    /// <summary>
+    /// Pauzira ili nastavlja slanje iz <c>stormOutbox</c> na svim particijama AirspaceService-a (tech.md 9).
+    /// Bez pauze petlja briše obavještenje čim ga orkestrator potvrdi, pa ga test ne bi našao u snimku.
+    /// </summary>
+    public static async Task SetStormOutboxPausedAsync(Proxies proxies, bool paused)
+    {
+        using var fabric = Connect();
+        var partitions = await GetInt64PartitionsAsync(fabric, Proxies.AirspaceServiceUri);
+        var results = await Task.WhenAll(partitions.Select(p => RetryAsync(() =>
+            proxies.Airspace<IAirspaceService>(p.LowKey).SetStormOutboxPausedAsync(paused, CancellationToken.None))));
+        Assert.All(results, r => Assert.Equal(SetStormOutboxPausedOutcome.Ok, r.Outcome));
     }
 
     /// <summary>Korisnik testa, <c>test-{guid}</c>, koji nijedan drugi test ne koristi (cjelina 3, „Kako se provjerava").</summary>
