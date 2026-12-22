@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Contracts;
 using Domain;
 using Infrastructure;
@@ -6,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Admin rute za skripte (tech.md 3): seed, stanje sistema, ključ particije i saga. Nemaju sesiju,
+/// Admin rute za skripte (tech.md 3): seed, stanje sistema, ključ particije, saga i pauza slanja iz
+/// <c>stormOutbox</c>. Nemaju sesiju,
 /// jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
 /// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
 /// </summary>
@@ -122,6 +124,50 @@ public sealed class AdminController : ControllerBase
         }
 
         return saga is null ? NotFoundError() : Ok(saga);
+    }
+
+    /// <summary>
+    /// Pauza i nastavak slanja iz <c>stormOutbox</c>, samo u testnom režimu (tech.md 3 i 9). Van testnog režima
+    /// Client odmah vraća 409 <c>not_test_mode</c>. Inače poziva <c>SetStormOutboxPausedAsync</c> na svim
+    /// particijama AirspaceService-a; NotTestMode sa bilo koje od njih takođe daje 409.
+    /// </summary>
+    [HttpPost("storm-outbox")]
+    public async Task<IActionResult> StormOutbox(CancellationToken cancellationToken)
+    {
+        if (!_settings.TestMode)
+            return ApiErrors.NotTestMode();
+
+        var paused = (await ReadStormOutboxAsync(cancellationToken))?.Paused ?? false;
+        SetStormOutboxPausedResult[] results;
+        try
+        {
+            var keys = await _proxies.Int64PartitionKeysAsync(Proxies.AirspaceServiceUri);
+            results = await Task.WhenAll(keys.Select(key =>
+                _proxies.Airspace<IAirspaceService>(key).SetStormOutboxPausedAsync(paused, cancellationToken)));
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Pauza slanja iz stormOutbox nije postavljena");
+            return Unavailable();
+        }
+
+        if (results.Any(r => r.Outcome == SetStormOutboxPausedOutcome.NotTestMode))
+            return ApiErrors.NotTestMode();
+
+        _logger.LogInformation("Slanje iz stormOutbox: pauzirano {Paused}", paused);
+        return Ok();
+    }
+
+    private async Task<StormOutboxRequest?> ReadStormOutboxAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Request.ReadFromJsonAsync<StormOutboxRequest>(cancellationToken);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private NotFoundObjectResult NotFoundError() =>

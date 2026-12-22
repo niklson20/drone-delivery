@@ -194,7 +194,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 - **Korisnik** se uvijek uzima iz kolačića, nikad iz tijela zahtjeva. Tuđa narudžba daje 404, kao i nepostojeća.
 - **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1).
 - **Sesija** je kolačić `dd_user` sa userId-jem (`HttpOnly`, `SameSite=Lax`), bez potpisa, jer specifikacija ne traži lozinku. Ruta bez kolačića ili sa nepoznatim korisnikom vraća 401 `unauthorized`, a POST `/api/session` sa korisnikom van user0–user10, ili bez ispravnog tijela, 400 `invalid_user` (odluka uz 4.5, 21.12.2026.).
-- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
+- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
 
 **Narudžba u odgovoru.** GET vraća `OrderView` kao JSON:
 
@@ -679,10 +679,10 @@ Promjena SlotSeconds traži čistu instalaciju aplikacije, jer stari brojevi slo
 
 - `X-Reserve-Delay-Ms`: pauza prije svakog para osim prvog, da failover skripta pogodi korak 3. Čuva se u sagi, pa važi i poslije failover-a orkestratora.
 - `X-Departure-Delay-Slots: 0..10`: prvi pokušaj koristi s0 = tekući slot + 1 + n, pa narudžba duže ostaje u obradi. Koristi ga eval (11.4), da asistent vidi narudžbu u obradi i kada odgovor traje desetine sekundi. Čuva se u sagi.
-- `SetStormOutboxPausedAsync` u AirspaceService-u zaustavlja i ponovo pokreće slanje iz `stormOutbox` (cjelina 6, zadatak 6.4). Poziva se preko POST `/api/admin/storm-outbox` sa `{ paused }`.
+- `SetStormOutboxPausedAsync` u AirspaceService-u zaustavlja i ponovo pokreće slanje iz `stormOutbox` (cjelina 6, zadatak 6.4). Poziva se preko POST `/api/admin/storm-outbox` sa `{ paused }`. Rutu pravi zadatak 5.4: van testnog režima Client odmah vraća 409 `not_test_mode`, a u testnom režimu poziva metodu na svim particijama AirspaceService-a, i NotTestMode sa bilo koje daje isto 409. Tijelo bez ispravnog logičkog `paused` znači `paused` false (odluka uz 5.4, 22.12.2026.).
 - listu pozvanih alata i broj poziva LLM-a u odgovoru asistenta, za eval.
 
-Vrijednosti zaglavlja: `X-Fail-Step` je cijeli broj od 1 do 4, `X-Reserve-Delay-Ms` od 0 do 10000, a `X-Departure-Delay-Slots` od 0 do 10. Druga vrijednost u testnom režimu daje 400 `invalid_test_header`.
+Vrijednosti zaglavlja: `X-Fail-Step` je cijeli broj od 1 do 4, `X-Reserve-Delay-Ms` od 0 do 10000, a `X-Departure-Delay-Slots` od 0 do 10. Druga vrijednost u testnom režimu daje 400 `invalid_test_header`. Zaglavlje koje nije poslato je null; poslato zaglavlje mora imati tačno jednu vrijednost, cijeli broj u invariant kulturi, pa prazna vrijednost, više vrijednosti ili tekst takođe daju 400 (odluka uz 5.4, 22.12.2026.).
 
 Testni režim se provjerava na dva mjesta. Client zanemaruje zaglavlja kada je TestMode isključen, a orkestrator zanemaruje FailStep, ReserveDelayMs i DepartureDelaySlots kada je kod njega isključen. AirspaceService odbija pauzu sa NotTestMode.
 

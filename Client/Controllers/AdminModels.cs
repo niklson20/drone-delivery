@@ -5,6 +5,9 @@ namespace Client.Controllers;
 /// <summary>Tijelo svake greške (tech.md 3): kod greške i tekst za korisnika.</summary>
 public sealed record ApiError(string Error, string Message);
 
+/// <summary>Tijelo POST <c>/api/admin/storm-outbox</c>; tijelo bez ispravnog <c>paused</c> znači false.</summary>
+public sealed record StormOutboxRequest(bool Paused);
+
 /// <summary>Odgovor GET <c>/api/admin/partition-key</c>.</summary>
 public sealed record PartitionKeyResponse(long Key);
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Contracts;
 using Domain;
@@ -16,13 +17,18 @@ namespace Client.Controllers;
 public sealed class OrdersController : ControllerBase
 {
     private const string IdempotencyKeyHeader = "Idempotency-Key";
+    private const string FailStepHeader = "X-Fail-Step";
+    private const string ReserveDelayHeader = "X-Reserve-Delay-Ms";
+    private const string DepartureDelayHeader = "X-Departure-Delay-Slots";
 
     private readonly Proxies _proxies;
+    private readonly AppSettings _settings;
     private readonly ILogger<OrdersController> _logger;
 
-    public OrdersController(Proxies proxies, ILogger<OrdersController> logger)
+    public OrdersController(Proxies proxies, AppSettings settings, ILogger<OrdersController> logger)
     {
         _proxies = proxies;
+        _settings = settings;
         _logger = logger;
     }
 
@@ -45,12 +51,26 @@ public sealed class OrdersController : ControllerBase
         if (body is not { X: { } x, Y: { } y } || !RoutePlanner.Plan(new Sector(x, y)).IsOk)
             return ApiErrors.InvalidDestination();
 
-        var orderId = Keys.OrderId(userId, key);
+        var request = new StartRequest { OrderId = Keys.OrderId(userId, key), UserId = userId, DestX = x, DestY = y };
+        if (_settings.TestMode)
+        {
+            if (!TryReadTestHeader(FailStepHeader, Reasons.MinFailStep, Reasons.MaxFailStep, out var failStep)
+                || !TryReadTestHeader(ReserveDelayHeader, 0, StartRequest.MaxReserveDelayMs, out var reserveDelayMs)
+                || !TryReadTestHeader(DepartureDelayHeader, 0, StartRequest.MaxDepartureDelaySlots, out var departureDelaySlots))
+                return ApiErrors.InvalidTestHeader();
+
+            request = request with
+            {
+                FailStep = failStep, ReserveDelayMs = reserveDelayMs, DepartureDelaySlots = departureDelaySlots,
+            };
+        }
+
+        var orderId = request.OrderId;
         StartResult result;
         try
         {
             result = await _proxies.Orchestrator<IDeliveryOrchestrator>(PartitionKeyHelper.ForOrder(orderId))
-                .StartAsync(new StartRequest { OrderId = orderId, UserId = userId, DestX = x, DestY = y }, cancellationToken);
+                .StartAsync(request, cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -164,6 +184,25 @@ public sealed class OrdersController : ControllerBase
             RequestCancelOutcome.AlreadyFinished => ApiErrors.AlreadyFinished(),
             _ => throw new InvalidOperationException($"Nepoznat ishod RequestCancel: {result.Outcome}."),
         };
+    }
+
+    /// <summary>
+    /// Testno zaglavlje (tech.md 9). Zaglavlje koje nije poslato daje null. Inače mora imati tačno jednu
+    /// vrijednost, cijeli broj u opsegu; prazna vrijednost, više vrijednosti ili tekst nisu ispravni.
+    /// </summary>
+    private bool TryReadTestHeader(string name, int min, int max, out int? value)
+    {
+        value = null;
+        if (!Request.Headers.TryGetValue(name, out var values))
+            return true;
+
+        if (values.Count != 1
+            || !int.TryParse(values[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+            || parsed < min || parsed > max)
+            return false;
+
+        value = parsed;
+        return true;
     }
 
     /// <summary>Tijelo <c>{ x, y }</c>, ili null kada nedostaje ili nije ispravan JSON (tada 400 <c>invalid_destination</c>).</summary>

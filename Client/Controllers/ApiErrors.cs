@@ -19,6 +19,14 @@ internal static class ApiErrors
         new(new ApiError("invalid_key", "Idempotency-Key mora imati od 1 do 64 znaka iz A–Z, a–z, 0–9, _ i -."))
             { StatusCode = StatusCodes.Status400BadRequest };
 
+    public static ObjectResult InvalidTestHeader() =>
+        new(new ApiError("invalid_test_header",
+                "X-Fail-Step mora biti od 1 do 4, X-Reserve-Delay-Ms od 0 do 10000, a X-Departure-Delay-Slots od 0 do 10."))
+            { StatusCode = StatusCodes.Status400BadRequest };
+
+    public static ObjectResult NotTestMode() =>
+        new(new ApiError("not_test_mode", "Ova ruta radi samo u testnom režimu.")) { StatusCode = StatusCodes.Status409Conflict };
+
     public static ObjectResult KeyConflict() =>
         new(new ApiError("key_conflict", "Ovaj ključ je već iskorišćen za narudžbu sa drugim odredištem."))
             { StatusCode = StatusCodes.Status409Conflict };

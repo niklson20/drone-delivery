@@ -54,7 +54,7 @@ Redoslijed i paralelan rad:
     - Svaki ishod se desio bar 10 puta, pa je trka zaista isprobana.
     - Checker nad podacima trke (njeni korisnici i narudžbe, i svi dronovi) na kraju vraća 0 kršenja, jer testovi iz cjeline 3 na istoj instalaciji ostavljaju rezervacije bez sage (odluka uz 5.3, 22.12.2026.).
     - Oko polovine narudžbi u trci bude isporučeno i naplaćeno, pa bi trka sa user0–user10 poslije nekoliko pokretanja na istoj instalaciji potrošila njihove račune. Zato svaka traka ima svog `test-{guid}` korisnika (cjelina 3, „Kako se provjerava"), a otkazivanje ide direktno na orkestrator (`RequestCancelAsync`), jer Client prima samo user0–user10. Provjeravaju se ishodi Accepted i TooLate, koje Client vraća kao 202 i 409 `too_late`. Odgovore rute provjeravaju ostali testovi ovog zadatka (odluka uz 5.3, 22.12.2026.).
-- [ ] **5.4 Testni režim.** `X-Fail-Step` i `X-Reserve-Delay-Ms` u Client-u i orkestratoru, po tech.md 9.
+- [x] **5.4 Testni režim.** `X-Fail-Step`, `X-Reserve-Delay-Ms` i `X-Departure-Delay-Slots` u Client-u i orkestratoru, i ruta POST `/api/admin/storm-outbox`, po tech.md 9 (odluka uz 5.4, 22.12.2026.).
   Zavisi od: 4.3 i 4.5.
   Provjera:
   - (int.) U testnom režimu `X-Fail-Step: 5` i `X-Reserve-Delay-Ms: -1` daju 400 `invalid_test_header`.
