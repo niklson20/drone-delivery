@@ -68,7 +68,7 @@ Redoslijed i paralelan rad:
 
 ### Failover
 
-- [ ] **6.7 Pad replike tokom sage.** Pad primarne replike DroneService-a tokom leta, i orkestratora, OrderService-a i DroneService-a prije polijetanja. Rezervacija se produži sa `X-Reserve-Delay-Ms`, da pad pogodi željeni korak.
+- [x] **6.7 Pad replike tokom sage.** Pad primarne replike DroneService-a tokom leta, i orkestratora, OrderService-a i DroneService-a prije polijetanja. Rezervacija se produži sa `X-Reserve-Delay-Ms`, da pad pogodi željeni korak.
   Zavisi od: 4.4 i 5.2.
   Provjera (int.):
   - **Let:** DroneService (`zone-0`) oboren tokom leta za (4, 4), po jednom dok je dron u sektoru k = 1, 2, 3 i 4. Let nastavlja bez prekida, `Visited` je jednak ruti, svaki sektor sa svojim slotom, i narudžba je isporučena. Pad u sektoru 4 provjerava i nadoknadu isporuke.
