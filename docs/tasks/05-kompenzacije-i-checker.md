@@ -82,7 +82,7 @@ Redoslijed i paralelan rad:
 
   Zavisi od: 5.2 i 5.6.
   Provjera: skripta prolazi i u testnom režimu i bez njega, a `invarijante.ps1` poslije nje ispisuje 0 kršenja.
-- [ ] **5.8 dupli-klik.ps1.**
+- [x] **5.8 dupli-klik.ps1.**
   - Kao user2 šalje 100 istovremenih POST zahtjeva sa istim ključem i istim odredištem (4, 3). Koristi `System.Net.Http.HttpClient` iz PowerShell-a i čeka sve zadatke, jer PowerShell 5.1 nema `ForEach-Object -Parallel`.
   - Prije slanja provjerava da zona 0 ima slobodan dron.
   - Ispisuje broj odgovora po statusu i broj različitih orderId-jeva u odgovorima 202. Odgovori 503 su dozvoljeni, ali se ispisuju.
