@@ -26,6 +26,14 @@ internal static class ApiErrors
     public static ObjectResult NotFound() =>
         new(new ApiError("not_found", "Narudžba nije pronađena.")) { StatusCode = StatusCodes.Status404NotFound };
 
+    public static ObjectResult TooLate() =>
+        new(new ApiError("too_late", "Dron je već poletio, pa otkazivanje više nije moguće."))
+            { StatusCode = StatusCodes.Status409Conflict };
+
+    public static ObjectResult AlreadyFinished() =>
+        new(new ApiError("already_finished", "Narudžba je već završena ili se zaustavlja, pa se ne može otkazati."))
+            { StatusCode = StatusCodes.Status409Conflict };
+
     public static ObjectResult Unavailable() =>
         new(new ApiError("unavailable", "Servis trenutno nije dostupan. Pokušajte ponovo."))
             { StatusCode = StatusCodes.Status503ServiceUnavailable };

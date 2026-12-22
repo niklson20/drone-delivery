@@ -40,7 +40,7 @@ Redoslijed i paralelan rad:
   - UserCancelled: otkazivanje u WaitingTakeoff
 
   Za svaku narudžbu GET vraća očekivani status, razlog i tekst razloga. Poslije svih, checker vraća 0 kršenja, a rezultat je konačan. MissedDeparture se provjerava samo u 5.1, jer se na klasteru ne može pouzdano izazvati.
-- [ ] **5.3 Otkazivanje.** `RequestCancelAsync` po tabeli iz db.md 7, atomičan početak polijetanja iz 4.3, i ruta POST `/api/orders/{id}/cancel` (tech.md 3).
+- [x] **5.3 Otkazivanje.** `RequestCancelAsync` po tabeli iz db.md 7, atomičan početak polijetanja iz 4.3, i ruta POST `/api/orders/{id}/cancel` (tech.md 3).
   Zavisi od: 4.3 i 4.5.
   Provjera (int.):
   - Otkazivanje u WaitingTakeoff: 202, a narudžba je otkazana sa UserCancelled. U `ledger` postoji Refund, iznosi narudžbe su 0, C i C, stanje računa je kao prije narudžbe, dron je Free, a narudžba nema zauzetih slotova.
@@ -53,6 +53,7 @@ Redoslijed i paralelan rad:
     - Svaka narudžba završava ili kao otkazana, uz odgovor 202, ili kao isporučena, uz odgovor 409 `too_late`. Nijedna ne završava drugačije, i nijedna nema oba ishoda.
     - Svaki ishod se desio bar 10 puta, pa je trka zaista isprobana.
     - Checker na kraju vraća 0 kršenja.
+    - Oko polovine narudžbi u trci bude isporučeno i naplaćeno, pa bi trka sa user0–user10 poslije nekoliko pokretanja na istoj instalaciji potrošila njihove račune. Zato svaka traka ima svog `test-{guid}` korisnika (cjelina 3, „Kako se provjerava"), a otkazivanje ide direktno na orkestrator (`RequestCancelAsync`), jer Client prima samo user0–user10. Provjeravaju se ishodi Accepted i TooLate, koje Client vraća kao 202 i 409 `too_late`. Odgovore rute provjeravaju ostali testovi ovog zadatka (odluka uz 5.3, 22.12.2026.).
 - [ ] **5.4 Testni režim.** `X-Fail-Step` i `X-Reserve-Delay-Ms` u Client-u i orkestratoru, po tech.md 9.
   Zavisi od: 4.3 i 4.5.
   Provjera:

@@ -123,6 +123,49 @@ public sealed class OrdersController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Potvrda otkazivanja, sa <c>Idempotency-Key</c> (tech.md 3). Orkestrator upisuje signal, a ishodi su iz
+    /// db.md 7: 202 kada je otkazivanje prihvaćeno ili je već bilo prihvaćeno, 404 za tuđu i nepostojeću
+    /// narudžbu, 409 <c>too_late</c> poslije polijetanja i 409 <c>already_finished</c> za završenu narudžbu.
+    /// </summary>
+    [HttpPost("{orderId}/cancel")]
+    public async Task<IActionResult> Cancel(string orderId, CancellationToken cancellationToken)
+    {
+        var userId = Session.UserOf(Request);
+        if (userId is null)
+            return ApiErrors.Unauthorized();
+
+        var key = Request.Headers[IdempotencyKeyHeader].ToString();
+        if (!Keys.IsValidIdempotencyKey(key))
+            return ApiErrors.InvalidKey();
+
+        // orderId koji nije u obliku iz db.md 3 ne može postojati, kao i kod čitanja.
+        if (!Keys.IsValidOrderId(orderId))
+            return ApiErrors.NotFound();
+
+        RequestCancelResult result;
+        try
+        {
+            result = await _proxies.Orchestrator<IDeliveryOrchestrator>(PartitionKeyHelper.ForOrder(orderId))
+                .RequestCancelAsync(orderId, userId, key, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Otkazivanje {OrderId} nije uspjelo", orderId);
+            return ApiErrors.Unavailable();
+        }
+
+        _logger.LogInformation("Otkazivanje {OrderId}: {Outcome}", orderId, result.Outcome);
+        return result.Outcome switch
+        {
+            RequestCancelOutcome.Accepted => Accepted(),
+            RequestCancelOutcome.NotFound => ApiErrors.NotFound(),
+            RequestCancelOutcome.TooLate => ApiErrors.TooLate(),
+            RequestCancelOutcome.AlreadyFinished => ApiErrors.AlreadyFinished(),
+            _ => throw new InvalidOperationException($"Nepoznat ishod RequestCancel: {result.Outcome}."),
+        };
+    }
+
     /// <summary>Tijelo <c>{ x, y }</c>, ili null kada nedostaje ili nije ispravan JSON (tada 400 <c>invalid_destination</c>).</summary>
     private async Task<OrderRequest?> ReadOrderAsync(CancellationToken cancellationToken)
     {

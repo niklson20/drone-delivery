@@ -10,9 +10,9 @@ using Microsoft.ServiceFabric.Services.Runtime;
 namespace DeliveryOrchestrator;
 
 /// <summary>
-/// Saga narudžbe (db.md 7, tech.md 5): Start, čitanje sage, događaji leta i snimak (zadatak 4.3).
-/// <c>RunAsync</c> na primarnoj replici pokreće <see cref="SagaRunner"/>, koji jedini mijenja red u
-/// <c>sagas</c> poslije kreiranja. Otkazivanje dolazi u 5.3, a obavještenja o oluji u 6.1.
+/// Saga narudžbe (db.md 7, tech.md 5): Start, čitanje sage, događaji leta i snimak (zadatak 4.3), i
+/// otkazivanje (5.3). <c>RunAsync</c> na primarnoj replici pokreće <see cref="SagaRunner"/>, koji jedini
+/// mijenja red u <c>sagas</c> poslije kreiranja. Obavještenja o oluji dolaze u 6.1.
 /// </summary>
 internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestrator, ISagaQueries
 {
@@ -115,9 +115,60 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         return Log(request, StartOutcome.Created);
     }
 
-    public Task<RequestCancelResult> RequestCancelAsync(string orderId, string userId, string idempotencyKey,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException("Otkazivanje dolazi u zadatku 5.3.");
+    public async Task<RequestCancelResult> RequestCancelAsync(string orderId, string userId, string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        if (!Keys.IsValidOrderId(orderId))
+            throw new ArgumentException("Neispravan orderId.", nameof(orderId));
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        if (!Keys.IsValidIdempotencyKey(idempotencyKey))
+            throw new ArgumentException("Neispravan Idempotency-Key.", nameof(idempotencyKey));
+
+        var sagas = await _store.SagasAsync();
+
+        using var tx = _store.CreateTransaction();
+
+        // Red sage je zaključan dok se provjerava stanje i upisuje signal. Petlja zaključava isti red dok
+        // provjerava signale i upisuje TakingOff, pa uspijeva samo ono što dođe prvo (db.md 7, tech.md 6.2).
+        var saga = await SagaStore.LockSagaAsync(sagas, tx, orderId, cancellationToken);
+
+        // Ishodi redom provjere iz db.md 7.
+        RequestCancelOutcome outcome;
+        var added = false;
+        if (saga is null || saga.UserId != userId)
+        {
+            outcome = RequestCancelOutcome.NotFound;
+        }
+        else if (saga.State is SagaState.Done or SagaState.Compensating)
+        {
+            outcome = RequestCancelOutcome.AlreadyFinished;
+        }
+        else if (saga.State is SagaState.TakingOff or SagaState.InFlight or SagaState.StormReturning)
+        {
+            outcome = RequestCancelOutcome.TooLate;
+        }
+        else
+        {
+            // Ključ signala je isti pri svakom ponavljanju, pa ponovljena potvrda nema dodatni efekat.
+            added = await _store.TryAddSignalAsync(tx, Keys.CancelSignalKey(orderId), new Signal
+            {
+                Type = SignalType.Cancel,
+                At = _clock.UtcNow,
+                IdempotencyKey = idempotencyKey,
+            }, cancellationToken);
+            if (added)
+                await tx.CommitAsync();
+
+            outcome = RequestCancelOutcome.Accepted;
+        }
+
+        if (added)
+            _runner?.Wake();
+
+        _logger.LogInformation("RequestCancel {OrderId}, stanje {State}: {Outcome}, novi signal: {Added}",
+            orderId, saga?.State, outcome, added);
+        return new RequestCancelResult { Outcome = outcome };
+    }
 
     public Task<NotifyResult> NotifyStormAsync(StormNotice notice, CancellationToken cancellationToken) =>
         throw new NotImplementedException("Obavještenja o oluji dolaze u zadatku 6.1.");
