@@ -8,15 +8,19 @@ namespace Tests.Integration;
 /// <summary>
 /// Orkestrator (zadatak 4.3, db.md 7): Start, događaji leta i čitanje sage. Saga se poslije Start-a
 /// zaista izvršava. Korisnik bez računa dobija odbijenu narudžbu, pa saga brzo dođe do Done. Za sagu
-/// koja ostaje aktivna koristi se korisnik sa računom i <c>FailStep</c> 2: saga ne poziva Assign, pa ne
-/// drži dron ni slotove, i čeka u Compensating dok kompenzacija ne bude urađena (cjelina 5).
+/// koja ostaje aktivna koristi se korisnik sa računom, <c>ReserveDelayMs</c> i <c>FailStep</c> 3: saga
+/// sekundama čeka prije drugog para, a zatim se kompenzuje, bez naplate i leta (zadatak 5.1). Test
+/// čeka njen kraj, pa dron zone 0 i slotovi su slobodni prije sljedećeg testa (cjelina 3, test iz 3.6).
 /// Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
 /// </summary>
 [Trait("Zadatak", "4.3")]
 public sealed class OrchestratorTests
 {
     private const int ConcurrentStarts = 100;
-    private const int FailStepAssign = 2;
+    private const int FailStepReserve = 3;
+
+    /// <summary>Pauza prije svakog para osim prvog; saga zato ostaje aktivna bar toliko.</summary>
+    private const int ReserveDelayMs = 4000;
 
     // Odredište iz primjera u db.md 10, drugo odredište iz druge zone i sektor baze.
     private static readonly Sector Destination = new(4, 3);
@@ -57,7 +61,7 @@ public sealed class OrchestratorTests
     {
         var userId = await SeededUserAsync();
         var orderId = NewOrderId(userId);
-        var request = Request(orderId, userId, Destination) with { FailStep = FailStepAssign };
+        var request = LongRunning(Request(orderId, userId, Destination));
 
         // Svi pozivi kreću odjednom. Start je idempotentan, pa se poziv koji ne uspije zbog isteka
         // zaključavanja smije ponoviti.
@@ -69,6 +73,8 @@ public sealed class OrchestratorTests
         var snapshot = await SnapshotAsync(orderId);
         Assert.Single(snapshot.Sagas, s => s.OrderId == orderId);
         Assert.Single(snapshot.ActiveSagaIds, id => id == orderId);
+
+        await WaitForStateAsync(orderId, userId, SagaState.Done);
     }
 
     [Fact]
@@ -76,9 +82,8 @@ public sealed class OrchestratorTests
     {
         var userId = await SeededUserAsync();
         var orderId = NewOrderId(userId);
-        Assert.Equal(StartOutcome.Created,
-            (await StartAsync(Request(orderId, userId, Destination) with { FailStep = FailStepAssign })).Outcome);
-        await WaitForStateAsync(orderId, userId, SagaState.Compensating);
+        Assert.Equal(StartOutcome.Created, (await StartAsync(LongRunning(Request(orderId, userId, Destination)))).Outcome);
+        await WaitForStateAsync(orderId, userId, SagaState.Reserving);
 
         var delivered = new DroneEvent { OrderId = orderId, Type = DroneEventType.Delivered };
         Assert.Equal(NotifyOutcome.Recorded, (await NotifyFlightAsync(delivered)).Outcome);
@@ -89,6 +94,9 @@ public sealed class OrchestratorTests
         Assert.Equal(Keys.DeliveredSignalKey(orderId), signal.Key);
         Assert.Equal(SignalType.Flight, signal.Signal.Type);
         Assert.Equal(delivered, signal.Signal.Flight);
+
+        // Saga u Reserving ne čita Delivered, pa se kompenzuje i završava kao i bez signala.
+        await WaitForStateAsync(orderId, userId, SagaState.Done);
     }
 
     [Fact]
@@ -130,6 +138,9 @@ public sealed class OrchestratorTests
         DestX = destination.X,
         DestY = destination.Y,
     };
+
+    private static StartRequest LongRunning(StartRequest request) =>
+        request with { FailStep = FailStepReserve, ReserveDelayMs = ReserveDelayMs };
 
     /// <summary>Testni korisnik sa početnim stanjem, pa CreateAndHold blokira iznos.</summary>
     private async Task<string> SeededUserAsync()

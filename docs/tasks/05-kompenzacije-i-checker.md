@@ -18,12 +18,12 @@ Redoslijed i paralelan rad:
 
 ## Zadaci
 
-- [ ] **5.1 Kompenzacije u SagaDecider-u.** Stanje Compensating po tech.md 5.3, sa `CompensationStep` iz db.md 7.
+- [x] **5.1 Kompenzacije u SagaDecider-u.** Stanje Compensating po tech.md 5.3, sa `CompensationStep` iz db.md 7.
   Zavisi od: 4.1.
   Provjera (`Tests`):
   - Za FailStep 1–4 pozivi i njihov redoslijed odgovaraju tabelama iz tech.md 9 i 5.3. Za FailStep 3 i d = 3: Reserve za parove 1 i 2, Release za parove 2 i 1, Release drona, FinishUnflown sa Rejected, TestFailure i korakom 3.
   - Otkazivanje u WaitingTakeoff počinje sa RefundCharge, a narudžba završava kao otkazana sa UserCancelled.
-  - Otkazivanje u Creating, prije poziva CreateAndHold, ne oslobađa ni slotove ni dron, a FinishUnflown se ipak poziva.
+  - Otkazivanje u Creating čeka ishod CreateAndHold. Uz Held kompenzacija poziva Release drona (bez dodjele ostavlja trag) i FinishUnflown sa UserCancelled, bez povrata novca i bez slotova. Uz NoFunds ili TestFailure saga završava kao odbijena sa tim razlogom, a otkazivanje se zanemaruje.
   - Signal otkazivanja u svakom stanju od Creating do WaitingTakeoff vodi u Compensating, a u TakingOff i kasnije se zanemaruje.
   - Nepoznat ishod u bilo kom koraku kompenzacije ponavlja isti korak.
   - NotAllowed u kompenzaciji ne pomjera sagu.

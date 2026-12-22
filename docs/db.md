@@ -161,7 +161,7 @@ Svaka operacija prvo zaključava red narudžbe u `orders`, pa red računa u `acc
 | StormRefund | narudžba u letu, Charged = C, Refunded = 0: stavka StormRefund, Balance + C, Refunded C, stanje vraćena, razlog Storm | već vraćena: Ok | Ok, NotAllowed |
 
 - **Zakašnjeli Charge** poslije kompenzacije ne prolazi, jer narudžba više nije u obradi.
-- **Zakašnjeli CreateAndHold.** Ako saga bude otkazana prije koraka 1, FinishUnflown upisuje narudžbu koja još ne postoji, odmah u konačnom stanju. Zakašnjeli CreateAndHold zato nalazi tu narudžbu i vraća AlreadyFinished, umjesto da blokira iznos koji niko neće osloboditi. Ovo je ista ideja kao trag u `releases`.
+- **Zakašnjeli CreateAndHold.** Ako saga bude otkazana prije koraka 1, FinishUnflown upisuje narudžbu koja još ne postoji, odmah u konačnom stanju. Zakašnjeli CreateAndHold zato nalazi tu narudžbu i vraća AlreadyFinished, umjesto da blokira iznos koji niko neće osloboditi. Ovo je ista ideja kao trag u `releases`. Ova verzija ne kompenzuje iz Creating (poglavlje 7), pa je ovo samo zaštita (odluka uz 5.1, 22.12.2026.).
 - **Redoslijed kompenzacija.** FinishUnflown odbija narudžbu kojoj naplata nije vraćena, pa greška u redoslijedu kompenzacija (db.md 7, tech.md 5.3) ne može tiho izgubiti novac.
 - **Dvostruki povrat.** SetStatus ne provjerava iznose, pa narudžba može biti u letu i poslije RefundCharge. StormRefund je tada odbija, da ne postoje i Refund i StormRefund (pravilo 3, poglavlje 11). Za ovaj slučaj nema integracionog testa: narudžba u letu sa povratom ostaje trajno van tabele iz prd.md 7, pa bi checker do nove instalacije prijavljivao kršenje u svim testovima. Uslov se provjerava pregledom koda.
 - **Račun koji ne postoji.** CreateAndHold za korisnika bez reda u `accounts` računa raspoloživo kao 0, pa upisuje odbijenu narudžbu (InsufficientFunds) i vraća NoFunds.
@@ -327,7 +327,7 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | --- | --- | --- | --- |
 | Creating | Assigning | CreateAndHold vrati Held | |
 | Creating | Done | CreateAndHold vrati NoFunds ili TestFailure; narudžba je već odbijena | Rejected, InsufficientFunds ili TestFailure |
-| Creating, Assigning, Reserving, Charging | Compensating | zaustavljanje | Cancelled, UserCancelled ili Storm |
+| Creating, Assigning, Reserving | Compensating | zaustavljanje; iz Creating ga ova verzija ne koristi (pasus ispod) | Cancelled, UserCancelled ili Storm |
 | Assigning | Reserving | Assign vrati Assigned | |
 | Assigning | Compensating | NoDrone ili testni otkaz koraka 2 | Rejected, NoDrone ili TestFailure |
 | Reserving | Reserving | par zauzet ili zatvoren, ili s0 počeo, a pokušaj nije bio treći; Attempt + 1 | |
@@ -346,6 +346,8 @@ Zaključavanje uvijek ide istim redom: red u `closures`, zatim redovi u `slots` 
 | Compensating | Done | sve kompenzacije i FinishUnflown su završeni | ostaju iz prelaza u Compensating |
 
 Testni otkaz se ne ponavlja: otkaz koraka 3 ne pokreće novi pokušaj, nego odmah kompenzaciju. Testni otkaz koraka 2 primjenjuje se tek poslije SetStatus u obradi, kao i NoDrone, jer prd.md 5.2 nema prelaz iz kreirane u odbijenu narudžbu. DecidedAt se upisuje i pri svakom prelazu u Done ili Compensating sa StopStatus = Rejected.
+
+Otkazivanje u Creating i Charging primjenjuje se tek kada je ishod CreateAndHold ili Charge poznat, i kada je poziv već poslat, a ishod mu je nepoznat. Uz Held saga prvo pređe u Assigning, pa odmah u Compensating sa UserCancelled, a kompenzacija počinje sa Release drona, koji bez dodjele ostavlja trag (poglavlje 5). Uz NoFunds ili TestFailure saga ide u Done sa tim razlogom, a otkazivanje se zanemaruje. Narudžba je tada već odbijena, pa bi FinishUnflown sa Cancelled vratio NotAllowed, i saga bi ostala u Compensating. Uz Charged saga prvo pređe u WaitingTakeoff, pa odmah u Compensating sa UserCancelled i povratom novca. Kompenzacija vraća novac samo uz Charged = true, a Charge sa nepoznatim ishodom je možda uspio. Bez toga bi FinishUnflown vraćao NotAllowed za nevraćenu naplatu, i saga bi ostala u Compensating. Isto važi i za oluju u Charging (cjelina 6): i ona čeka ishod Charge. Oluja u Creating ne postoji, jer saga tada ne drži nijedan par. Zato prelaz Charging → Compensating postoji samo za testni otkaz koraka 4, a prelaz Creating → Compensating ova verzija ne koristi. On ostaje u `SagaTransitions`, a grana Creating u izboru prvog koraka kompenzacije služi kao zaštita (odluka uz 5.1, 22.12.2026.).
 
 Charge u ovom toku ne može biti poslovno odbijen, jer je narudžba u obradi i iznos je blokiran. Ako ipak vrati NotProcessing, to je greška u kodu: saga ostaje u Charging, a greška se upisuje u log. Checker tada prijavljuje da rezultat nije konačan, umjesto da greška nestane u kompenzaciji.
 

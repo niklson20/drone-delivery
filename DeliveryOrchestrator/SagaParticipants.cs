@@ -96,6 +96,28 @@ internal sealed class SagaParticipants : ISagaParticipants
         return new SagaCallResult(result.Outcome);
     }
 
+    public async Task<SagaCallResult> RefundChargeAsync(RefundChargeCall call, CancellationToken cancellationToken)
+    {
+        var result = await Orders(call.UserId).RefundChargeAsync(call.UserId, call.OrderId, cancellationToken);
+        return new SagaCallResult(result.Outcome);
+    }
+
+    public async Task<SagaCallResult> FinishUnflownAsync(FinishUnflownCall call, CancellationToken cancellationToken)
+    {
+        var result = await Orders(call.UserId).FinishUnflownAsync(new FinishRequest
+        {
+            UserId = call.UserId,
+            OrderId = call.OrderId,
+            DestX = call.DestX,
+            DestY = call.DestY,
+            PriceCents = call.PriceCents,
+            Status = call.Status,
+            Reason = call.Reason,
+            FailedStep = call.FailedStep,
+        }, cancellationToken);
+        return new SagaCallResult(result.Outcome);
+    }
+
     private IOrderService Orders(string userId) =>
         _proxies.OrderService<IOrderService>(PartitionKeyHelper.ForAccount(userId));
 

@@ -332,11 +332,13 @@ Kompenzacija ima četiri koraka, a `CompensationStep` u sagi pamti dokle je stig
 | CompensationStep | Kada se izvršava | Poziv |
 | --- | --- | --- |
 | Refund | `Charged` je true | RefundCharge |
-| ReleaseSlots | saga je ušla u Reserving | Release za svaki par tekućeg pokušaja koji nije Released, obrnutim redom; poslije svakog uspjeha par postaje Released |
-| ReleaseDrone | saga je ušla u Assigning | Release drona; bez dodjele ostavlja trag (db.md 5) |
+| ReleaseSlots | saga je ušla u Reserving | Release za svaki par tekućeg pokušaja koji nije Released, obrnutim redom; poslije svakog uspjeha par postaje Released. Uz FailStep 3 posljednji par se ne oslobađa, jer Reserve za njega nije pozvan |
+| ReleaseDrone | saga je ušla u Assigning, osim uz FailStep 2, jer Assign tada nije pozvan | Release drona; bez dodjele ostavlja trag (db.md 5) |
 | FinishOrder | uvijek | FinishUnflown sa StopStatus, StopReason i FailedStep; bez narudžbe ostavlja trag (db.md 4) |
 
 Poslije FinishOrder saga prelazi u Done. Parovi ranijih pokušaja su već oslobođeni kada je pokušaj propao (5.2).
+
+Kompenzuje se samo korak čiji je poziv mogao biti poslat, i kada mu ishod nije poznat, jer specifikacija traži da se oslobode „tačno oni slotovi koji su zauzeti", a tabela iz 9 za k = 2 kompenzuje samo korak 1. Zato pri prelazu u Compensating `CompensationStep` dobija prvi korak koji treba izvršiti, prema stanju iz kojeg saga staje: iz Creating FinishOrder, iz Assigning ReleaseDrone (uz FailStep 2 FinishOrder), iz Reserving i Charging ReleaseSlots, a iz WaitingTakeoff i TakingOff Refund. Otkazivanje iz Creating čeka ishod CreateAndHold i uz Held kreće iz Assigning, sa ReleaseDrone, a otkazivanje iz Charging čeka ishod Charge i kreće iz WaitingTakeoff (db.md 7). Zato iz Creating ova verzija ne kompenzuje. Korak bez posla, npr. ReleaseSlots kada su svi parovi Released, preskače se bez upisa. Na Done se `CompensationStep` briše (odluka uz 5.1, 22.12.2026.).
 
 - Nepoznat ishod se ponavlja kao i kod ostalih koraka (5.5).
 - Poslovno odbijanje kompenzacije (NotAllowed) u ispravnom toku nije moguće. Saga tada ostaje u istom koraku i bilježi grešku (5.5), umjesto da preskoči povrat novca ili oslobađanje drona.

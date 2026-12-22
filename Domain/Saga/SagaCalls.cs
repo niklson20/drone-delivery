@@ -25,7 +25,7 @@ public sealed record AssignCall(string OrderId, string ZoneId) : SagaCall;
 public sealed record ReserveCall(
     string OrderId, string DroneId, int Attempt, string SectorId, long Slot, int? DelayBeforeMs) : SagaCall;
 
-/// <summary><c>IAirspaceService.ReleaseAsync</c> za par pokušaja koji nije uspio.</summary>
+/// <summary><c>IAirspaceService.ReleaseAsync</c> za par pokušaja koji nije uspio, ili u kompenzaciji.</summary>
 public sealed record ReleaseSlotCall(string OrderId, int Attempt, string SectorId, long Slot) : SagaCall;
 
 /// <summary>
@@ -40,6 +40,18 @@ public sealed record ReleaseDroneCall(string OrderId, string ZoneId) : SagaCall
 
 /// <summary>Korak 4: <c>IOrderService.ChargeAsync</c>.</summary>
 public sealed record ChargeCall(string UserId, string OrderId, long DepartureSlot) : SagaCall;
+
+/// <summary>Kompenzacija koraka 4: <c>IOrderService.RefundChargeAsync</c> (tech.md 5.3).</summary>
+public sealed record RefundChargeCall(string UserId, string OrderId) : SagaCall;
+
+/// <summary>
+/// Posljednji korak kompenzacije: <c>IOrderService.FinishUnflownAsync</c> sa konačnim stanjem i razlogom
+/// sage. <paramref name="FailedStep"/> postoji samo uz TestFailure; odredište i cijena služe kada
+/// narudžba još ne postoji (db.md 4).
+/// </summary>
+public sealed record FinishUnflownCall(
+    string UserId, string OrderId, int DestX, int DestY, long PriceCents,
+    OrderStatus Status, StopReason Reason, int? FailedStep) : SagaCall;
 
 /// <summary>Korak 5, prije polijetanja: <c>IAirspaceService.ConfirmEntryAsync</c> za jedan par rute.</summary>
 public sealed record ConfirmEntryCall(string OrderId, string SectorId, long Slot) : SagaCall;

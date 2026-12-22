@@ -10,16 +10,16 @@ namespace Tests;
 [Trait("Zadatak", "4.1")]
 public sealed class SagaDeciderTests
 {
-    private const int SlotSeconds = 60;
+    internal const int SlotSeconds = 60;
 
     // db.md 10: tekući slot je 29957040, pa je s0 = 29957041.
-    private const long CurrentSlot = 29957040;
-    private const long S0 = CurrentSlot + 1;
+    internal const long CurrentSlot = 29957040;
+    internal const long S0 = CurrentSlot + 1;
 
-    private const string DroneId = "z0-d1";
-    private const string ClosureId = "c1c1c1c1-0000-0000-0000-000000000001";
+    internal const string DroneId = "z0-d1";
+    internal const string ClosureId = "c1c1c1c1-0000-0000-0000-000000000001";
 
-    private static readonly string[] Route43 = ["3-2", "4-2", "4-3"];
+    internal static readonly string[] Route43 = ["3-2", "4-2", "4-3"];
 
     // Osnovni tok.
 
@@ -160,7 +160,7 @@ public sealed class SagaDeciderTests
         participant.ReserveAnswers.Enqueue(ReserveOutcome.AlreadyReleased);
         var run = new Run(NewSaga("user1", 4, 3, clock), clock, participant);
 
-        Assert.Null(run.UntilWait().Until);
+        run.UntilState(SagaState.Compensating);
 
         var saga = run.Saga;
         Assert.Equal(SagaState.Compensating, saga.State);
@@ -177,7 +177,6 @@ public sealed class SagaDeciderTests
             ],
             saga.FailedAttempts.Select(failed => (failed.Attempt, failed.SectorId, failed.Slot, failed.Cause, failed.ClosureId)));
         Assert.DoesNotContain(run.Calls, call => call is ChargeCall);
-        Assert.IsType<SagaDecision.Wait>(SagaDecider.Next(saga, run.Signals, clock));
     }
 
     [Fact]
@@ -230,7 +229,7 @@ public sealed class SagaDeciderTests
         var clock = ClockInSlot(CurrentSlot);
         var run = new Run(NewSaga("user1", 4, 3, clock) with { FailStep = 2 }, clock, new Participant());
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal(
             [typeof(CreateAndHoldCall), typeof(SetStatusCall)],
@@ -245,7 +244,7 @@ public sealed class SagaDeciderTests
         var clock = ClockInSlot(CurrentSlot);
         var run = new Run(NewSaga("user1", 4, 3, clock) with { FailStep = 3 }, clock, new Participant());
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal(["3-2", "4-2"], run.Calls.OfType<ReserveCall>().Select(call => call.SectorId));
         Assert.DoesNotContain(run.Calls, call => call is ReleaseSlotCall or ChargeCall);
@@ -263,7 +262,7 @@ public sealed class SagaDeciderTests
         var clock = ClockInSlot(CurrentSlot);
         var run = new Run(NewSaga("user1", 4, 3, clock) with { FailStep = 4 }, clock, new Participant());
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal(3, run.Calls.OfType<ReserveCall>().Count());
         Assert.DoesNotContain(run.Calls, call => call is ChargeCall);
@@ -295,7 +294,7 @@ public sealed class SagaDeciderTests
         var participant = new Participant { Assign = AssignOutcome.NoDrone };
         var run = new Run(NewSaga("user1", 4, 3, clock), clock, participant);
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal((SagaState.Compensating, OrderStatus.Rejected, StopReason.NoDrone),
             (run.Saga.State, run.Saga.StopStatus, run.Saga.StopReason));
@@ -342,7 +341,7 @@ public sealed class SagaDeciderTests
         var run = new Run(Charged(clock), clock, participant);
         clock.UtcNow = clock.SlotStart(S0).AddSeconds(1);
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal((SagaState.Compensating, OrderStatus.Cancelled, StopReason.MissedDeparture),
             (run.Saga.State, run.Saga.StopStatus, run.Saga.StopReason));
@@ -359,7 +358,7 @@ public sealed class SagaDeciderTests
         var run = new Run(Charged(clock), clock, participant);
         clock.UtcNow = clock.SlotStart(S0).AddSeconds(1);
 
-        run.UntilWait();
+        run.UntilState(SagaState.Compensating);
 
         Assert.Equal((SagaState.Compensating, OrderStatus.Cancelled, StopReason.Storm),
             (run.Saga.State, run.Saga.StopStatus, run.Saga.StopReason));
@@ -523,13 +522,13 @@ public sealed class SagaDeciderTests
         Assert.Equal(clock.UtcNow, saga.DecidedAt);
     }
 
-    private static FakeSlotClock ClockInSlot(long slot)
+    internal static FakeSlotClock ClockInSlot(long slot)
     {
         var math = new SystemSlotClock(SlotSeconds, 25);
         return new FakeSlotClock(SlotSeconds, math.SlotStart(slot).AddSeconds(20));
     }
 
-    private static Saga NewSaga(string userId, int x, int y, ISlotClock clock)
+    internal static Saga NewSaga(string userId, int x, int y, ISlotClock clock)
     {
         var plan = RoutePlanner.Plan(new Sector(x, y)).Plan!;
         return new Saga
@@ -549,7 +548,7 @@ public sealed class SagaDeciderTests
     }
 
     /// <summary>Saga u WaitingTakeoff, sa rezervisanim parovima za s0 i naplatom, kao poslije reda 4 iz db.md 10.</summary>
-    private static Saga Charged(FakeSlotClock clock)
+    internal static Saga Charged(FakeSlotClock clock)
     {
         var run = new Run(NewSaga("user1", 4, 3, clock), clock, new Participant());
         run.UntilWait();
@@ -557,7 +556,7 @@ public sealed class SagaDeciderTests
         return run.Saga;
     }
 
-    private static Signal DeliveredSignal(string orderId, ISlotClock clock) => new()
+    internal static Signal DeliveredSignal(string orderId, ISlotClock clock) => new()
     {
         Type = SignalType.Flight,
         At = clock.UtcNow,
@@ -565,7 +564,7 @@ public sealed class SagaDeciderTests
     };
 
     /// <summary>Lažni učesnici: podrazumijevano sve uspijeva, a redovi daju ishode redom.</summary>
-    private sealed class Participant
+    internal sealed class Participant
     {
         public CreateAndHoldOutcome CreateAndHold { get; init; } = CreateAndHoldOutcome.Held;
 
@@ -574,6 +573,10 @@ public sealed class SagaDeciderTests
         public TakeOffOutcome TakeOff { get; init; } = TakeOffOutcome.Ok;
 
         public DroneReleaseOutcome ReleaseDrone { get; init; } = DroneReleaseOutcome.Ok;
+
+        public RefundChargeOutcome RefundCharge { get; init; } = RefundChargeOutcome.Ok;
+
+        public FinishUnflownOutcome FinishUnflown { get; init; } = FinishUnflownOutcome.Ok;
 
         public Queue<ReserveOutcome> ReserveAnswers { get; } = new();
 
@@ -591,6 +594,8 @@ public sealed class SagaDeciderTests
             ConfirmEntryCall => Closable(ConfirmEntryAnswers.TryDequeue(out var confirm) ? confirm : ConfirmEntryOutcome.Open),
             TakeOffCall => new SagaCallResult(TakeOff),
             ReleaseDroneCall => new SagaCallResult(ReleaseDrone),
+            RefundChargeCall => new SagaCallResult(RefundCharge),
+            FinishUnflownCall => new SagaCallResult(FinishUnflown),
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Nepoznat poziv."),
         };
 
@@ -604,7 +609,7 @@ public sealed class SagaDeciderTests
     /// Izvršava odluke kao SagaRunner, bez čekanja: bilježi pozive i stanja, i provjerava da je svaki
     /// prelaz dozvoljen.
     /// </summary>
-    private sealed class Run(Saga saga, FakeSlotClock clock, Participant participant)
+    internal sealed class Run(Saga saga, FakeSlotClock clock, Participant participant)
     {
         private const int MaxSteps = 200;
 
@@ -619,6 +624,9 @@ public sealed class SagaDeciderTests
         public SagaDecision.Wait UntilWait() => Assert.IsType<SagaDecision.Wait>(UntilWaitOrFinish());
 
         public Saga UntilFinish() => Assert.IsType<SagaDecision.Finish>(UntilWaitOrFinish()).Saga;
+
+        /// <summary>Izvršava odluke dok saga ne bude upisana u stanju <paramref name="state"/>.</summary>
+        public void UntilState(SagaState state) => Steps(_ => Saga.State == state);
 
         public SagaDecision UntilWaitOrFinish() =>
             Steps(decision => decision is SagaDecision.Wait or SagaDecision.Finish or SagaDecision.Unexpected);
