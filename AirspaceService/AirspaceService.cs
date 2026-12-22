@@ -22,8 +22,7 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
     private const string ClosuresDictionary = "closures";
     private const string StormOutboxDictionary = "stormOutbox";
 
-    // Dozvoljen broj slotova jednog zatvaranja i broj pokušaja na granici slota (db.md 6).
-    private const int MaxClosureSlots = 100;
+    // Broj pokušaja zatvaranja na granici slota (db.md 6).
     private const int MaxCloseAttempts = 3;
 
     // Čekanje na zaključan red traje najviše 2 s (tech.md 4).
@@ -271,7 +270,7 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
         ArgumentException.ThrowIfNullOrEmpty(request.ClosureId);
         ArgumentException.ThrowIfNullOrEmpty(request.SectorId);
         ArgumentOutOfRangeException.ThrowIfLessThan(request.Slots, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(request.Slots, MaxClosureSlots);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(request.Slots, CloseSectorRequest.MaxSlots);
 
         for (var attempt = 1; attempt <= MaxCloseAttempts; attempt++)
         {

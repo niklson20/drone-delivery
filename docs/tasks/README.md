@@ -113,7 +113,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 6.3 | Oluja na klasteru | 6.1, 6.2, 4.4 | da | [x] |
 | 6.4 | Prekid bez obavještenja | 6.3 | da | [x] |
 | 6.5 | Granica slota | 3.8 | dio | [x] |
-| 6.6 | /api/admin/closures i oluja.ps1 | 6.1–6.5, 5.6 | da | [ ] |
+| 6.6 | /api/admin/closures i oluja.ps1 | 6.1–6.5, 5.6 | da | [x] |
 | 6.7 | Pad replike tokom sage | 4.4, 5.2 | da | [ ] |
 | 6.8 | failover.ps1 | 5.4, 5.6 | da | [ ] |
 | 7.1 | Metrike | 4.3 | dio | [ ] |

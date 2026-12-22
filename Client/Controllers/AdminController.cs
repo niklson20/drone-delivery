@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Admin rute za skripte (tech.md 3): seed, stanje sistema, checker, ključ particije, saga i pauza
+/// Admin rute za skripte (tech.md 3): seed, zatvaranje sektora, stanje sistema, checker, ključ particije, saga i pauza
 /// slanja iz <c>stormOutbox</c>. Nemaju sesiju, jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
 /// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
 /// </summary>
@@ -56,6 +56,45 @@ public sealed class AdminController : ControllerBase
 
         _logger.LogInformation("Seed završen: {AccountCount} računa, {ZoneCount} zona", World.UserCount, World.ZoneCount);
         return Ok();
+    }
+
+    /// <summary>
+    /// Zatvaranje sektora od sljedećeg slota (tech.md 3 i 7). Client samo prosljeđuje zahtjev particiji sektora,
+    /// a odgovor je interval slotova. Isti closureId ponovo daje isti interval, pa se zahtjev poslije 503 smije ponoviti.
+    /// </summary>
+    [HttpPost("closures")]
+    public async Task<IActionResult> Closures(CancellationToken cancellationToken)
+    {
+        var body = await ReadBodyAsync<ClosureRequest>(cancellationToken);
+        if (body is not { X: { } x, Y: { } y, Slots: >= 1 and <= CloseSectorRequest.MaxSlots and var slots }
+            || !Guid.TryParse(body.ClosureId, out var closure)
+            || !new Sector(x, y).IsInGrid)
+        {
+            return BadRequest(new ApiError("invalid_destination",
+                $"Zatvaranje traži closureId kao GUID, x i y od 0 do 9 i slots od 1 do {CloseSectorRequest.MaxSlots}."));
+        }
+
+        var request = new CloseSectorRequest
+        {
+            ClosureId = Keys.ClosureId(closure),
+            SectorId = Keys.SectorId(new Sector(x, y)),
+            Slots = slots,
+        };
+        CloseSectorResult result;
+        try
+        {
+            result = await _proxies.Airspace<IAirspaceService>(PartitionKeyHelper.ForSector(request.SectorId))
+                .CloseSectorAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Zatvaranje {ClosureId}, sektor {SectorId} nije uspjelo", request.ClosureId, request.SectorId);
+            return Unavailable();
+        }
+
+        _logger.LogInformation("Zatvaranje {ClosureId}, sektor {SectorId}: {Outcome}, slotovi {FromSlot}-{ToSlot}",
+            request.ClosureId, request.SectorId, result.Outcome, result.FromSlot, result.ToSlot);
+        return Ok(result);
     }
 
     /// <summary>
@@ -172,7 +211,7 @@ public sealed class AdminController : ControllerBase
         if (!_settings.TestMode)
             return ApiErrors.NotTestMode();
 
-        var paused = (await ReadStormOutboxAsync(cancellationToken))?.Paused ?? false;
+        var paused = (await ReadBodyAsync<StormOutboxRequest>(cancellationToken))?.Paused ?? false;
         SetStormOutboxPausedResult[] results;
         try
         {
@@ -193,11 +232,12 @@ public sealed class AdminController : ControllerBase
         return Ok();
     }
 
-    private async Task<StormOutboxRequest?> ReadStormOutboxAsync(CancellationToken cancellationToken)
+    /// <summary>Tijelo zahtjeva, ili null kada nedostaje ili nije ispravan JSON.</summary>
+    private async Task<T?> ReadBodyAsync<T>(CancellationToken cancellationToken) where T : class
     {
         try
         {
-            return await Request.ReadFromJsonAsync<StormOutboxRequest>(cancellationToken);
+            return await Request.ReadFromJsonAsync<T>(cancellationToken);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {

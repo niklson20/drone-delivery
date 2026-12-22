@@ -179,7 +179,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | POST `/api/orders/{id}/cancel` | potvrda otkazivanja, sa `Idempotency-Key`; ishodi u db.md 7 | 202, 400, 401, 404, 409, 503 |
 | POST `/api/assistant/messages` | `{ text, history }` | 200 `{ text, proposal? }` |
 | POST `/api/admin/seed` | početno stanje | 200 |
-| POST `/api/admin/closures` | `{ closureId, x, y, slots }` | 200 sa intervalom slotova |
+| POST `/api/admin/closures` | `{ closureId, x, y, slots }`; closureId je GUID, a slots od 1 do 100 | 200 `{ outcome, fromSlot, toSlot, affectedOrders }`, 400, 503 |
 | GET `/api/admin/state` | `{ currentSlot, slotSeconds, testMode, accounts, drones, activeSlots, orderCount, activeSagaCount }`; računi sa stanjem i blokiranim iznosom, dronovi sa stanjem, narudžbom i FreeAtSlot, i redovi u `slots` za tekući i buduće slotove | 200 |
 | GET `/api/admin/invariants` | pokreće checker; `{ final, activeSagasBefore, activeSagasAfter, currentSlot, checkedAt, violations: [{ rule, subject, details }] }` | 200 |
 | GET `/api/admin/metrics?from=&to=` | metrike iz poglavlja 10 | 200 |
@@ -192,7 +192,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 - **Provjera unosa** je u Client-u, preko `Domain.RoutePlanner` i `Keys`: neispravno odredište, nedostajući ili neispravan Idempotency-Key daju 400, i saga se ne pravi (P2). Tijelo koje nedostaje, nije JSON ili nema cijele brojeve `x` i `y` daje 400 `invalid_destination` (odluka uz 4.5, 21.12.2026.).
 - **Idempotency-Key** pravi Client jednom, kada prikaže formu, i čuva ga u skrivenom polju. Isti ključ sa drugim odredištem daje 409.
 - **Korisnik** se uvijek uzima iz kolačića, nikad iz tijela zahtjeva. Tuđa narudžba daje 404, kao i nepostojeća.
-- **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1).
+- **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1). Rutu poziva samo skripta, pa nema posebnog koda greške: svako neispravno ili nedostajuće polje, i tijelo koje nije JSON, daje 400 `invalid_destination`. Zahtjev sa istim closureId se poslije 503 smije ponoviti (odluka uz 6.6, 22.12.2026.).
 - **Sesija** je kolačić `dd_user` sa userId-jem (`HttpOnly`, `SameSite=Lax`), bez potpisa, jer specifikacija ne traži lozinku. Ruta bez kolačića ili sa nepoznatim korisnikom vraća 401 `unauthorized`, a POST `/api/session` sa korisnikom van user0–user10, ili bez ispravnog tijela, 400 `invalid_user` (odluka uz 4.5, 21.12.2026.).
 - **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
 

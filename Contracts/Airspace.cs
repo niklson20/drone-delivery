@@ -77,6 +77,9 @@ public sealed record ConfirmEntryResult
 [DataContract]
 public sealed record CloseSectorRequest
 {
+    /// <summary>Najveći broj slotova jednog zatvaranja (db.md 6).</summary>
+    public const int MaxSlots = 100;
+
     [DataMember] public required string ClosureId { get; init; }
 
     [DataMember] public required string SectorId { get; init; }

@@ -54,14 +54,15 @@ Redoslijed i paralelan rad:
   Provjera:
   - (`Tests`) ako je F počeo između dva čitanja sata, Plan traži ponavljanje, a novo zatvaranje počinje od F + 1; ako nije, interval je [F, F + Slots − 1]
   - (int.) bar 50 puta: rezervacija za slot F, zatim CloseSector za taj sektor poslat u slučajnom trenutku od 50 ms prije do 50 ms poslije početka slota F, i ConfirmEntry za F čim F počne. Ako je zatvaranje zaključalo red prije početka F, ono obuhvata F; inače počinje od F + 1. Svaki put: ako red za F ima ClosureId, ConfirmEntry vraća Closed; ako nema, zatvaranje počinje od F + 1. Oba slučaja su se desila bar 10 puta. Na jednoj granici slota provjerava se više sektora odjednom, npr. 10, svaki sa svojom rezervacijom i svojim slučajnim trenutkom. Svaki sektor ima svoj red, pa se pokušaji ne smetaju, a 50 pokušaja traje oko 5 slotova umjesto 50.
-- [ ] **6.6 Ruta `/api/admin/closures` i oluja.ps1.** Ruta po tech.md 3 (Slots od 1 do 100, closureId GUID). Skripta za scenario iz O5, uz T = 15 s:
+- [x] **6.6 Ruta `/api/admin/closures` i oluja.ps1.** Ruta po tech.md 3 (Slots od 1 do 100, closureId GUID). Skripta za scenario iz O5, uz T = 15 s:
   - Provjerava da su sva 3 drona zone 0 slobodna.
   - Istovremeno šalje tri narudžbe za (4, 4), kao user4, user5 i user6, koje dobijaju s0, s0 + 1 i s0 + 2 (4.7).
   - Čeka da druga narudžba bude u letu, pa zatvara (4, 4) na 10 slotova.
   - Čeka konačna stanja i povratak sva 3 drona.
-  - Ispisuje stanje, razlog i txId povrata za svaku narudžbu, i stanje drona.
+  - Ispisuje stanje i razlog za svaku narudžbu, stanje računa i stanje dronova.
   - Na kraju pokreće `invarijante.ps1`.
-  - Izlazni kod je 0 samo ako su prve dvije narudžbe vraćene sa `storm-refund`, treća otkazana sa Storm i `refund`, sva tri računa kao prije, svi dronovi slobodni i 0 kršenja.
+  - Izlazni kod je 0 samo ako su prve dvije narudžbe vraćene sa Storm, treća otkazana sa Storm, sva tri računa kao prije, svi dronovi slobodni i 0 kršenja.
+  - txId povrata (`storm-refund` i `refund`) skripta ne ispisuje, jer to specifikacija ne traži, a nijedna ruta ne vraća `ledger`. Sopstveni txId provjeravaju testovi iz 6.3, a iznose iz `ledger` checker (odluka uz 6.6, 22.12.2026.).
 
   Zavisi od: 6.1–6.5.
 
