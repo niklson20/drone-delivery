@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Contracts;
 using Domain;
 using Infrastructure;
@@ -6,7 +9,8 @@ using Xunit;
 namespace Tests.Integration;
 
 /// <summary>
-/// Oluja kroz cijelu sagu (zadatak 6.3, prd.md 6, tech.md 7): prije polijetanja, u letu i pomjeren polazak.
+/// Oluja kroz cijelu sagu (zadatak 6.3, prd.md 6, tech.md 7): prije polijetanja, u letu i pomjeren polazak,
+/// i prekid leta bez obavještenja, dok je slanje iz <c>stormOutbox</c> pauzirano (zadatak 6.4).
 /// Svaki test koristi svog korisnika i zonu 0, na početku čeka da sva 3 drona budu slobodna, a na kraju istek
 /// svog zatvaranja, jer iste sektore koriste i drugi testovi.
 /// Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
@@ -31,6 +35,8 @@ public sealed class StormFlowTests
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan FinalTimeout = TimeSpan.FromSeconds(90);
+
+    private static readonly Uri ClientAddress = new("http://localhost:8080");
 
     private readonly Proxies _proxies = new(Cluster.CallTimeout, Cluster.Endpoint);
     private readonly ISlotClock _clock = Cluster.SlotClock();
@@ -180,6 +186,117 @@ public sealed class StormFlowTests
         Assert.Equal(AbortOutcome.NotFound, (await AbortAsync(unknown, NewClosureId())).Outcome);
     }
 
+    /// <summary>
+    /// Slanje iz <c>stormOutbox</c> je pauzirano, pa saga ne zna za oluju: let prekida ConfirmEntry na ulasku u
+    /// zatvoren sektor, a saga to saznaje samo iz događaja Aborted (tech.md 7). Obavještenje koje stigne poslije
+    /// kraja sage se zanemaruje.
+    /// </summary>
+    [Fact]
+    [Trait("Zadatak", "6.4")]
+    public async Task ClosedEntryAbortsFlightWithoutNoticeAndLateNoticeIsIgnored()
+    {
+        // Sektor (4, 4) se zatvara dok je dron u prvom sektoru, a prekid je tek na ulasku u njega.
+        const int closedAtK = 1;
+        var visitedLength = FarRouteLength - 1;
+
+        var (orderId, userId) = await StartAsync(FarDestination);
+        await WaitForStateAsync(orderId, SagaState.InFlight);
+        var flying = await SagaAsync(orderId);
+        var departureSlot = flying.DepartureSlot!.Value;
+        var droneId = await DroneOfAsync(orderId);
+        var pairs = flying.Pairs.Select(p => (p.SectorId, p.Slot)).ToArray();
+
+        await SetStormOutboxPausedThroughClientAsync(paused: true);
+        try
+        {
+            Assert.Equal(FlightMath.SectorSlot(departureSlot, closedAtK), _clock.CurrentSlot);
+            var (closureId, closure) = await CloseAsync(FarDestination, slots: FarRouteLength - closedAtK);
+            Assert.Equal(1, closure.AffectedOrders);
+            Assert.InRange(pairs[^1].Slot, closure.FromSlot, closure.ToSlot);
+            var notice = new StormNotice
+            {
+                ClosureId = closureId,
+                OrderId = orderId,
+                Attempt = flying.Attempt,
+                SectorId = pairs[^1].SectorId,
+                Slot = pairs[^1].Slot,
+            };
+
+            // Bez obavještenja dron leti dalje, do posljednjeg otvorenog sektora.
+            await PollAsync(async () => (await FlightAsync(orderId)).Visited.Length == visitedLength,
+                $"let {orderId} je u {visitedLength}. sektoru");
+            Assert.Equal(FlightState.InFlight, (await FlightAsync(orderId)).State);
+            Assert.Equal(SagaState.InFlight, (await SagaAsync(orderId)).State);
+
+            await WaitForStateAsync(orderId, SagaState.Done);
+
+            // Obavještenje još nije poslato, pa je saga za prekid mogla saznati samo iz događaja Aborted.
+            Assert.Equal(notice, Assert.Single(await NoticesAsync(closureId)));
+
+            var freeAtSlot = departureSlot + 2 * visitedLength;
+            await PollAsync(async () => (await DroneAsync(droneId)).Status == DroneStatus.Free, $"dron {droneId} je slobodan");
+            Assert.Equal(freeAtSlot, _clock.CurrentSlot);
+
+            var before = await OrderSnapshotAsync(orderId, userId);
+            AssertOrder(before, OrderStatus.Refunded, StopReason.Storm);
+            AssertLedger(before, Keys.StormRefundTxId(orderId), LedgerType.StormRefund);
+            var saga = Assert.Single(before.Sagas);
+            Assert.Equal((OrderStatus.Refunded, StopReason.Storm, closureId, (int?)visitedLength),
+                (saga.StopStatus, saga.StopReason, saga.StormClosureId, saga.AbortK));
+
+            var flight = Assert.Single(before.Flights);
+            Assert.Equal((FlightState.Aborted, closureId), (flight.State, flight.AbortClosureId));
+            Assert.Equal(pairs.Take(visitedLength), flight.Visited.Select(v => (v.SectorId, v.Slot)));
+
+            // Invarijanta 4: nijedan prođen par nije zatvoren, a par na čijem je ulasku let prekinut jeste.
+            var cells = (await SnapshotAsync()).Slots.ToDictionary(c => (c.SectorId, c.Slot));
+            Assert.All(flight.Visited, v => Assert.Null(cells[(v.SectorId, v.Slot)].ClosureId));
+            var closedCell = cells[pairs[^1]];
+            Assert.Equal((closureId, (string?)null), (closedCell.ClosureId, closedCell.OrderId));
+            AssertNoViolations(before);
+
+            // Poruka se briše tek poslije odgovora orkestratora; bez signala taj odgovor je bio Ignored.
+            await SetStormOutboxPausedThroughClientAsync(paused: false);
+            await PollAsync(async () => (await NoticesAsync(closureId)).Length == 0,
+                $"obavještenje {closureId} je obrisano iz stormOutbox");
+            var orchestrator = await Cluster.RetryAsync(() => Orchestrator(orderId).GetSnapshotAsync(CancellationToken.None));
+            Assert.DoesNotContain(orchestrator.Signals, s => Keys.IsSignalKeyOf(s.Key, orderId));
+
+            Assert.Equal(StateOf(before), StateOf(await OrderSnapshotAsync(orderId, userId)));
+        }
+        finally
+        {
+            await Cluster.SetStormOutboxPausedAsync(_proxies, paused: false);
+        }
+    }
+
+    /// <summary>Stanje narudžbe kao tekst, za poređenje dva snimka; nizovi u zapisima se inače porede po referenci.</summary>
+    private static string StateOf(SystemSnapshot snapshot) => JsonSerializer.Serialize(new
+    {
+        snapshot.Accounts,
+        snapshot.Orders,
+        Ledger = snapshot.Ledger.OrderBy(e => e.TxId, StringComparer.Ordinal),
+        Drones = snapshot.Drones.OrderBy(d => d.DroneId, StringComparer.Ordinal),
+        snapshot.Assignments,
+        snapshot.Flights,
+        Slots = snapshot.Slots.OrderBy(c => c.Slot),
+        Releases = snapshot.Releases.OrderBy(r => r.Key, StringComparer.Ordinal),
+        snapshot.Sagas,
+    });
+
+    /// <summary>Pauza kroz rutu POST <c>/api/admin/storm-outbox</c> (tech.md 9).</summary>
+    private static async Task SetStormOutboxPausedThroughClientAsync(bool paused)
+    {
+        using var client = new HttpClient { BaseAddress = ClientAddress };
+        var response = await client.PostAsJsonAsync("/api/admin/storm-outbox", new { paused });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private async Task<StormNotice[]> NoticesAsync(string closureId) =>
+        (await Cluster.RetryAsync(() => _proxies.Airspace<IAirspaceService>(PartitionKeyHelper.ForSector(Keys.SectorId(FarDestination)))
+            .GetSnapshotAsync(CancellationToken.None)))
+        .StormOutbox.Where(n => n.ClosureId == closureId).ToArray();
+
     private static int FarRouteLength => RoutePlanner.Plan(FarDestination).Plan!.SectorIds().Length;
 
     private static void AssertOrder(SystemSnapshot snapshot, OrderStatus status, StopReason? reason)
@@ -214,7 +331,7 @@ public sealed class StormFlowTests
     /// </summary>
     private async Task<SystemSnapshot> OrderSnapshotAsync(string orderId, string userId)
     {
-        var snapshot = await Cluster.RetryAsync(() => new SnapshotCollector(_proxies, _clock).CollectAsync(CancellationToken.None));
+        var snapshot = await SnapshotAsync();
         return snapshot with
         {
             Accounts = snapshot.Accounts.Where(a => a.UserId == userId).ToArray(),
@@ -227,6 +344,9 @@ public sealed class StormFlowTests
             Sagas = snapshot.Sagas.Where(s => s.OrderId == orderId).ToArray(),
         };
     }
+
+    private Task<SystemSnapshot> SnapshotAsync() =>
+        Cluster.RetryAsync(() => new SnapshotCollector(_proxies, _clock).CollectAsync(CancellationToken.None));
 
     private async Task<(string OrderId, string UserId)> StartAsync(Sector destination, int? departureDelaySlots = null)
     {

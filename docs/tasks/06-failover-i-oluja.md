@@ -42,7 +42,7 @@ Redoslijed i paralelan rad:
   - **Prije polijetanja:** zatvaranje sektora na ruti narudžbe u WaitingTakeoff vodi u otkazanu sa razlogom Storm. Novac je vraćen kroz `refund`, a dron i svi slotovi su oslobođeni.
   - **U letu:** narudžba za (4, 4), a sektor (4, 4) se zatvara dok je dron u k-tom sektoru. Narudžba postaje vraćena sa razlogom Storm, u `ledger` postoji `storm-refund`, parovi iza k su oslobođeni, a parovi do k ostaju. Dron je slobodan na početku slota s0 + 2k.
   - **Pomjeren polazak:** (3, 2) se zatvara na 1 slot, pa narudžba za (4, 3) polazi slot kasnije i biva isporučena. FailedAttempts ima uzrok Closed i closureId. Ovo stanje koristi i eval, slučaj 3.
-- [ ] **6.4 Prekid bez obavještenja.** Slanje iz `stormOutbox` se pauzira (POST `/api/admin/storm-outbox`), pa se zatvara sektor ispred drona.
+- [x] **6.4 Prekid bez obavještenja.** Slanje iz `stormOutbox` se pauzira (POST `/api/admin/storm-outbox`), pa se zatvara sektor ispred drona.
   Zavisi od: 6.3.
   Provjera (int.):
   - ConfirmEntry prekida let, a DroneService šalje događaj Aborted
