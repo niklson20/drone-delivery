@@ -189,12 +189,12 @@ public sealed class OrderCancelTests
         Assert.True(cancelled.Length >= MinEachOutcome, $"Otkazano je samo {cancelled.Length} od {results.Length} narudžbi.");
         Assert.True(delivered.Length >= MinEachOutcome, $"Isporučeno je samo {delivered.Length} od {results.Length} narudžbi.");
 
-        await AssertNoViolationsAsync();
+        await AssertNoViolationsAsync(results);
     }
 
     private sealed record RaceLane(int Zone, Sector Destination);
 
-    private sealed record RaceResult(string OrderId, int OffsetMs, RequestCancelOutcome Response, OrderStatus Status, StopReason? Reason);
+    private sealed record RaceResult(string UserId, string OrderId, int OffsetMs, RequestCancelOutcome Response, OrderStatus Status, StopReason? Reason);
 
     /// <summary>Po 3 odredišta na d = 1 u svakoj zoni.</summary>
     private static RaceLane[] RaceLanes() =>
@@ -230,7 +230,7 @@ public sealed class OrderCancelTests
             var response = await Orchestrator(orderId).RequestCancelAsync(orderId, userId, key, CancellationToken.None);
 
             var order = await WaitForFinalOrderAsync(userId, orderId);
-            results.Add(new RaceResult(orderId, offsetMs, response.Outcome, order.Status, order.Reason));
+            results.Add(new RaceResult(userId, orderId, offsetMs, response.Outcome, order.Status, order.Reason));
             droneId = await DroneOfAsync(lane.Zone, orderId);
         }
 
@@ -238,14 +238,40 @@ public sealed class OrderCancelTests
         return results.ToArray();
     }
 
-    /// <summary>Checker nad snimkom kada nema aktivnih saga: rezultat je konačan i nema kršenja.</summary>
-    private async Task AssertNoViolationsAsync()
+    /// <summary>
+    /// Checker nad podacima trke kada nema aktivnih saga: rezultat je konačan i nema kršenja. Testovi iz
+    /// cjeline 3 na istoj instalaciji ostavljaju rezervacije bez sage, pa snimak zadržava samo račune i
+    /// dnevnik korisnika trke, redove njenih narudžbi i sve dronove (odluka uz 5.3, 22.12.2026.).
+    /// </summary>
+    private async Task AssertNoViolationsAsync(RaceResult[] results)
     {
         await Cluster.WaitUntilAsync(async () => (await SnapshotAsync()).ActiveSagaCount == 0, "nema aktivnih saga", FinalTimeout);
-        var result = InvariantChecker.Check(await SnapshotAsync());
+        var result = InvariantChecker.Check(RaceSnapshot(await SnapshotAsync(), results));
         Assert.True(result.IsFinal, "Rezultat checker-a nije konačan.");
         Assert.True(result.Violations.Length == 0,
             "Checker je prijavio kršenja:\n" + string.Join("\n", result.Violations.Select(v => $"{v.Rule} {v.Subject}: {v.Details}")));
+    }
+
+    /// <summary>
+    /// Dio snimka koji pripada trci. Ključ u <c>releases</c> počinje orderId-jem (<c>Keys.ReleaseKey</c>).
+    /// Zatvaranja nisu vezana za narudžbu, pa ostaju sva.
+    /// </summary>
+    private static SystemSnapshot RaceSnapshot(SystemSnapshot snapshot, RaceResult[] results)
+    {
+        var users = results.Select(r => r.UserId).ToHashSet(StringComparer.Ordinal);
+        var orders = results.Select(r => r.OrderId).ToHashSet(StringComparer.Ordinal);
+
+        return snapshot with
+        {
+            Accounts = snapshot.Accounts.Where(a => users.Contains(a.UserId)).ToArray(),
+            Orders = snapshot.Orders.Where(o => users.Contains(o.UserId)).ToArray(),
+            Ledger = snapshot.Ledger.Where(e => users.Contains(e.UserId)).ToArray(),
+            Assignments = snapshot.Assignments.Where(a => orders.Contains(a.OrderId)).ToArray(),
+            Flights = snapshot.Flights.Where(f => orders.Contains(f.OrderId)).ToArray(),
+            Slots = snapshot.Slots.Where(c => c.OrderId is { } orderId && orders.Contains(orderId)).ToArray(),
+            Releases = snapshot.Releases.Where(r => orders.Contains(r.Key.Split('|')[0])).ToArray(),
+            Sagas = snapshot.Sagas.Where(s => orders.Contains(s.OrderId)).ToArray(),
+        };
     }
 
     /// <summary>Pokreće sagu direktno preko orkestratora, sa testnim poljima; vraća orderId.</summary>
