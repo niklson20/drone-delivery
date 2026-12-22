@@ -777,7 +777,7 @@ Provjere koje zavise od pravog zaključavanja, replikacije ili pada replike ne m
 - Svaki test koristi svoje ključeve, npr. narudžbu i sektor koje niko drugi ne koristi, pa između testova ne treba čista instalacija. Test koji traži čisto stanje to navodi u nazivu i pokreće se posebno. Takav test ima xUnit oznaku `[Trait("Category", "CleanInstall")]`. Obično pokretanje ga preskače, sa `--filter Category!=CleanInstall`, a on se pokreće sam poslije `deploy.ps1 -SlotSeconds 5 -TestMode` i `seed.ps1`, sa `--filter Category=CleanInstall`. „3 puta zaredom" za njega znači svaki put sa novom instalacijom i seed-om (odluka uz 4.7, 21.12.2026.).
 - Poslije pada replike test ponavlja poziv dok particija ne postane dostupna, najviše 30 s.
 
-Ovdje spadaju provjere iz cjelina 1, 3 i 6 koje traže klaster: proba pada (1.8), računi, narudžbe, dodjele, rezervacije, zatvaranja i trke (3.1–3.10) i failover (6.1, 6.7, 6.9).
+Ovdje spadaju provjere iz cjelina 1, 3 i 6 koje traže klaster: proba pada (1.8), računi, narudžbe, dodjele, rezervacije, zatvaranja i trke (3.1–3.10) i failover (6.1 i 6.7).
 
 ### 11.3 Testovi bez klastera
 

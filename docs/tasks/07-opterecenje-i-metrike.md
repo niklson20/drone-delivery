@@ -2,7 +2,7 @@
 
 **Cilj:** izmjeriti ponašanje na vrućoj tački i objasniti rezultat.
 
-**Zavisi od:** 6. **Dokumenti:** [prd.md](../prd.md) 9 (O7) i 11 (P8); [tech.md](../tech.md) 10 i 11; [rezultati.md](../rezultati.md).
+**Zavisi od:** 7.1 i 7.2 od cjeline 5, a mjerenja (7.3) od cjeline 6, da se mjeri konačan kod. Dio 7.1 koji se provjerava u `Tests` ne traži klaster, pa ide paralelno sa cjelinom 6. **Dokumenti:** [prd.md](../prd.md) 9 (O7) i 11 (P8); [tech.md](../tech.md) 10 i 11; [rezultati.md](../rezultati.md).
 
 ## Zadaci
 
@@ -21,22 +21,21 @@
   - Izlazni kod je 0 samo ako su svih 100 narudžbi konačne i ima 0 kršenja.
 
   Zavisi od: 7.1 i 5.6.
-- [ ] **7.3 Mjerenje uz T = 60 s.** Čista instalacija sa `-SlotSeconds 60`, bez testnog režima, zatim `seed.ps1` i `opterecenje.ps1`. Očekivano je oko 3 isporučene narudžbe. Rezultat upisati u rezultati.md.
-  Zavisi od: 7.2.
-- [ ] **7.4 Mjerenje uz T = 5 s.** Isto, uz `-SlotSeconds 5`. Očekivano je oko 25 isporučenih. Rezultat upisati u rezultati.md.
-  Zavisi od: 7.2.
-- [ ] **7.5 Objašnjenje.** U rezultati.md upisati zašto je ograničenje broj dronova, a ne AirspaceService:
+- [ ] **7.3 Mjerenja i objašnjenje.** Dva mjerenja, svako sa čistom instalacijom bez testnog režima, zatim `seed.ps1` i `opterecenje.ps1`:
+  - uz `-SlotSeconds 60` očekuje se oko 3 isporučene narudžbe
+  - uz `-SlotSeconds 5` očekuje se oko 25 isporučenih
+
+  Oba rezultata upisati u rezultati.md, a ispod njih zašto je ograničenje broj dronova, a ne AirspaceService:
   - Dron je za ovu rutu zauzet oko 7 slotova: čekanje na s0, 3 slota leta i 3 slota povratka.
   - Baza ima 3 drona.
   - Razlozi odbijanja: većina NoDrone, a NoSlot rijetko ili nikad.
 
   Ako se rezultat bitno razlikuje od očekivanog, prvo naći uzrok u logovima i metrikama, pa ga upisati.
-  Zavisi od: 7.3 i 7.4.
+  Zavisi od: 7.2 i cjelina 6.
 
-7.3 i 7.4 traže čistu instalaciju i drže klaster po 6–7 minuta, pa ih ne raditi paralelno ni sa čim što koristi klaster.
+Svako mjerenje iz 7.3 traži čistu instalaciju i drži klaster 6–7 minuta, pa ga ne raditi paralelno ni sa čim što koristi klaster.
 
 ## Gotovo kada
 
 - Prolaze kriterijumi za O7 iz prd.md 9, i O6 za `opterecenje.ps1`.
-- Za oba mjerenja svih 100 narudžbi je u konačnom stanju, uz 0 kršenja.
 - U rezultati.md su stvarni brojevi, uz T i datum.

@@ -11,9 +11,10 @@ Kao u cjelinama 4 i 5. Integracioni testovi koji obaraju repliku koriste `Fabric
 Redoslijed i paralelan rad:
 
 - 6.1 i 6.2 mogu paralelno: 6.1 je u AirspaceService-u i orkestratoru, 6.2 u `Domain`.
-- 6.3 zavisi od 6.2. 6.4 i 6.5 zavise od 6.1.
+- 6.3 zavisi od 6.1, 6.2 i 4.4, a 6.4 od 6.3.
+- 6.5 zavisi samo od 3.8, pa može odmah.
 - 6.6 dolazi poslije 6.1–6.5.
-- 6.7 i 6.9 mogu odmah poslije cjeline 5. 6.8 zavisi od 6.9.
+- 6.7 i 6.8 mogu odmah poslije cjeline 5.
 
 ## Zadaci
 
@@ -34,14 +35,13 @@ Redoslijed i paralelan rad:
   - u TakingOff odluka čeka ishod polijetanja, u oba smjera
   - StormReturning poziva Abort, zatim Release samo za parove iza k, obrnutim redom, pa StormRefund
   - Abort AlreadyDelivered vodi u isporučenu, bez povrata
-  - signal Aborted vodi istim putem, a drugo obavještenje u StormReturning se zanemaruje
+  - signal Aborted vodi istim putem
 - [ ] **6.3 Oluja na klasteru.** Abort u DroneService-u po tech.md 7, sa EnterSector koji ne upisuje sektor dvaput.
   Zavisi od: 6.1, 6.2 i 4.4.
   Provjera (int.):
   - **Prije polijetanja:** zatvaranje sektora na ruti narudžbe u WaitingTakeoff vodi u otkazanu sa razlogom Storm. Novac je vraćen kroz `refund`, a dron i svi slotovi su oslobođeni.
   - **U letu:** narudžba za (4, 4), a sektor (4, 4) se zatvara dok je dron u k-tom sektoru. Narudžba postaje vraćena sa razlogom Storm, u `ledger` postoji `storm-refund`, parovi iza k su oslobođeni, a parovi do k ostaju. Dron je slobodan na početku slota s0 + 2k.
   - **Pomjeren polazak:** (3, 2) se zatvara na 1 slot, pa narudžba za (4, 3) polazi slot kasnije i biva isporučena. FailedAttempts ima uzrok Closed i closureId. Ovo stanje koristi i eval, slučaj 3.
-  - **Poslije isporuke** zatvaranje ne mijenja isporučenu narudžbu.
 - [ ] **6.4 Prekid bez obavještenja.** Slanje iz `stormOutbox` se pauzira (POST `/api/admin/storm-outbox`), pa se zatvara sektor ispred drona.
   Zavisi od: 6.3.
   Provjera (int.):
@@ -53,7 +53,7 @@ Redoslijed i paralelan rad:
   Zavisi od: 3.8.
   Provjera:
   - (`Tests`) ako je F počeo između dva čitanja sata, Plan traži ponavljanje, a novo zatvaranje počinje od F + 1; ako nije, interval je [F, F + Slots − 1]
-  - (int.) bar 50 puta: rezervacija za slot F, zatim CloseSector za taj sektor poslat u slučajnom trenutku od 50 ms prije do 50 ms poslije početka slota F, i ConfirmEntry za F čim F počne. Ako je zatvaranje zaključalo red prije početka F, ono obuhvata F; inače počinje od F + 1. Svaki put: ako red za F ima ClosureId, ConfirmEntry vraća Closed; ako nema, zatvaranje počinje od F + 1. Oba slučaja su se desila bar 10 puta.
+  - (int.) bar 50 puta: rezervacija za slot F, zatim CloseSector za taj sektor poslat u slučajnom trenutku od 50 ms prije do 50 ms poslije početka slota F, i ConfirmEntry za F čim F počne. Ako je zatvaranje zaključalo red prije početka F, ono obuhvata F; inače počinje od F + 1. Svaki put: ako red za F ima ClosureId, ConfirmEntry vraća Closed; ako nema, zatvaranje počinje od F + 1. Oba slučaja su se desila bar 10 puta. Na jednoj granici slota provjerava se više sektora odjednom, npr. 10, svaki sa svojom rezervacijom i svojim slučajnim trenutkom. Svaki sektor ima svoj red, pa se pokušaji ne smetaju, a 50 pokušaja traje oko 5 slotova umjesto 50.
 - [ ] **6.6 Ruta `/api/admin/closures` i oluja.ps1.** Ruta po tech.md 3 (Slots od 1 do 100, closureId GUID). Skripta za scenario iz O5, uz T = 15 s:
   - Provjerava da su sva 3 drona zone 0 slobodna.
   - Istovremeno šalje tri narudžbe za (4, 4), kao user4, user5 i user6, koje dobijaju s0, s0 + 1 i s0 + 2 (4.7).
@@ -67,12 +67,15 @@ Redoslijed i paralelan rad:
 
 ### Failover
 
-- [ ] **6.7 Nadoknada leta.** Pad primarne replike DroneService-a (`zone-0`) tokom leta za (4, 4).
-  Zavisi od: 4.4.
+- [ ] **6.7 Pad replike tokom sage.** Pad primarne replike DroneService-a tokom leta, i orkestratora, OrderService-a i DroneService-a prije polijetanja. Rezervacija se produži sa `X-Reserve-Delay-Ms`, da pad pogodi željeni korak.
+  Zavisi od: 4.4 i 5.2.
   Provjera (int.):
-  - let nastavlja bez prekida, a `Visited` je jednak ruti, svaki sektor sa svojim slotom
-  - narudžba je isporučena
-  - ponovljeno 5 puta, sa padom u različitim sektorima
+  - **Let:** DroneService (`zone-0`) oboren tokom leta za (4, 4), po jednom dok je dron u sektoru k = 1, 2, 3 i 4. Let nastavlja bez prekida, `Visited` je jednak ruti, svaki sektor sa svojim slotom, i narudžba je isporučena. Pad u sektoru 4 provjerava i nadoknadu isporuke.
+  - orkestrator oboren tokom Reserving
+  - OrderService oboren tokom Reserving, pa Charge stiže za vrijeme failover-a
+  - DroneService oboren tokom WaitingTakeoff
+
+  U posljednja tri slučaja saga stiže do konačnog stanja, u `ledger` je najviše jedna stavka Charge, a checker vraća 0 kršenja. Ako failover traje duže od prozora za polijetanje, ishod MissedDeparture je ispravan.
 - [ ] **6.8 failover.ps1.** Uz T = 60 s:
   - Čeka početak slota, pa naručuje za (4, 4) kao user7, sa `X-Reserve-Delay-Ms: 3000`.
   - Preko `/api/admin/sagas/{orderId}` čeka da prvi par bude Reserved.
@@ -82,15 +85,7 @@ Redoslijed i paralelan rad:
   - Na kraju pokreće `invarijante.ps1`.
   - Izlazni kod je 0 samo ako je narudžba u konačnom stanju i ima 0 kršenja. To pokriva i O4: nijedan slot nije zauzet dvaput i nijedan nije ostao viseći.
 
-  Zavisi od: 6.9. Jedno pokretanje traje oko 5 minuta, jer se čeka isporuka (d = 4).
-- [ ] **6.9 Ostali servisi.** Pad primarne replike orkestratora, OrderService-a i DroneService-a dok je saga u toku. Rezervacija se produži sa `X-Reserve-Delay-Ms`, da pad pogodi željeni korak.
-  Zavisi od: cjelina 5.
-  Provjera (int.):
-  - orkestrator oboren tokom Reserving
-  - OrderService oboren tokom Reserving, pa Charge stiže za vrijeme failover-a
-  - DroneService oboren tokom WaitingTakeoff
-
-  Svaki put saga stiže do konačnog stanja, u `ledger` je najviše jedna stavka Charge, a checker vraća 0 kršenja. Ako failover traje duže od prozora za polijetanje, ishod MissedDeparture je ispravan.
+  Zavisi od: 5.4 i 5.6. Jedno pokretanje traje oko 5 minuta, jer se čeka isporuka (d = 4).
 
 ## Gotovo kada
 

@@ -11,7 +11,7 @@ Komanda: `.\skripte\deploy.ps1 -SlotSeconds <T>`, `.\skripte\seed.ps1`, `.\skrip
 | — | 60 s | | | | | | | |
 | — | 5 s | | | | | | | |
 
-**Objašnjenje** (zadatak 7.5): —
+**Objašnjenje** (zadatak 7.3): —
 
 ## O8: potvrda izvan modela
 

@@ -114,24 +114,19 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 6.4 | Prekid bez obavještenja | 6.3 | da | [ ] |
 | 6.5 | Granica slota | 3.8 | dio | [ ] |
 | 6.6 | /api/admin/closures i oluja.ps1 | 6.1–6.5, 5.6 | da | [ ] |
-| 6.7 | Nadoknada leta | 4.4 | da | [ ] |
-| 6.8 | failover.ps1 | 6.9 | da | [ ] |
-| 6.9 | Pad ostalih servisa | 5.2 | da | [ ] |
+| 6.7 | Pad replike tokom sage | 4.4, 5.2 | da | [ ] |
+| 6.8 | failover.ps1 | 5.4, 5.6 | da | [ ] |
 | 7.1 | Metrike | 4.3 | dio | [ ] |
 | 7.2 | opterecenje.ps1 | 7.1, 5.6 | da | [ ] |
-| 7.3 | Mjerenje uz T = 60 s | 7.2 | da | [ ] |
-| 7.4 | Mjerenje uz T = 5 s | 7.2 | da | [ ] |
-| 7.5 | Objašnjenje | 7.3, 7.4 | ne | [ ] |
+| 7.3 | Mjerenja i objašnjenje | 7.2, cjelina 6 | da | [ ] |
 | 8.1 | Konfiguracija i ključ | 1.7 | da | [ ] |
 | 8.2 | Petlja asistenta | 2.7 | ne | [ ] |
-| 8.3 | Alati | 2.7 | ne | [ ] |
-| 8.4 | System prompt | 8.3 | ne | [ ] |
+| 8.3 | Alati i system prompt | 2.7 | ne | [ ] |
 | 8.5 | Chat i potvrda | 8.2, 8.3, 5.3 | da | [ ] |
 | 8.6 | Ručni demo za O8 | 8.5 | da | [ ] |
 | 8.7 | Treći pokušaj zloupotrebe (radi korisnik) | — | ne | [ ] |
-| 8.8 | Deset slučajeva u evals/ | 8.7 | ne | [ ] |
-| 8.9 | Kvota | 8.5 | ne | [ ] |
-| 8.10 | eval.ps1 | 8.8, 8.9, 6.3 | da | [ ] |
+| 8.8 | Deset slučajeva u evals/ | 8.7 (samo slučaj 10) | ne | [ ] |
+| 8.10 | eval.ps1 | 8.5, 8.8, 6.6 | da | [ ] |
 | 8.11 | Mjerenje eval-a | 8.10 | da | [ ] |
 
 Zadaci na kojima čeka najviše drugih: 1.3, 2.5, 3.1, 4.3 i 5.6. Kada je jedan od njih gotov, obično se otvara više zadataka odjednom.
@@ -147,11 +142,11 @@ Jedan redoslijed koji poštuje sve zavisnosti iz tabele iznad. Obavezne su samo 
 | 3 | 3.1 → 3.2 → 3.3a → 3.3b → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 → 3.13 |
 | 4 | 4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → 4.7 |
 | 5 | 5.1 → 5.3 → 5.4 → 5.2 → 5.5 → 5.6 → 5.7 → 5.8 |
-| 6 | 6.1 → 6.2 → 6.3 → 6.4 → 6.5 → 6.6 → 6.7 → 6.9 → 6.8 |
-| 7 | 7.1 → 7.2 → 7.3 → 7.4 → 7.5 |
-| 8 | 8.1 → 8.2 → 8.3 → 8.4 → 8.5 → 8.6 → 8.7 → 8.8 → 8.9 → 8.10 → 8.11 |
+| 6 | 6.1 → 6.2 → 6.3 → 6.4 → 6.5 → 6.6 → 6.7 → 6.8 |
+| 7 | 7.1 → 7.2 → 7.3 |
+| 8 | 8.1 → 8.2 → 8.3 → 8.5 → 8.6 → 8.7 → 8.8 → 8.10 → 8.11 |
 
-- Nijedan zadatak ne zavisi od kasnije cjeline, pa se cjeline rade redom 1 → 8. Od numeracije odstupaju samo 1.7 prije 1.4, 5.2 poslije 5.3 i 5.4, i 6.8 poslije 6.9.
+- Nijedan zadatak ne zavisi od kasnije cjeline, pa se cjeline rade redom 1 → 8. Od numeracije odstupaju samo 1.7 prije 1.4, i 5.2 poslije 5.3 i 5.4.
 - Cjelina 2 ne traži klaster i zavisi samo od 1.3, pa ide paralelno sa 1.6, 1.8 i 1.9. Tako 3.1, koji čeka i 1.8 i 2.7, ne čeka dugo.
-- Ranije se mogu raditi i 8.1 (zavisi samo od 1.7), 8.7 (radi korisnik, bez zavisnosti) i zadaci bez klastera čije su zavisnosti gotove: 4.1, 4.2, 5.1, 6.2, 8.2, 8.3 i 8.4.
+- Ranije se mogu raditi i 8.1 (zavisi samo od 1.7), 8.7 (radi korisnik, bez zavisnosti) i zadaci bez klastera čije su zavisnosti gotove: 4.1, 4.2, 5.1, 6.2, 8.2 i 8.3.
 - Šta je u datom trenutku spremno za rad pokazuje `/sledeci`.
