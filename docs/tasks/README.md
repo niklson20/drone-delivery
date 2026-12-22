@@ -109,7 +109,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 5.7 | kompenzacije.ps1 | 5.2, 5.6 | da | [x] |
 | 5.8 | dupli-klik.ps1 | 4.5, 5.6 | da | [x] |
 | 6.1 | Slanje iz stormOutbox | 3.8, 4.3 | da | [x] |
-| 6.2 | Oluja u SagaDecider-u | 5.1 | ne | [ ] |
+| 6.2 | Oluja u SagaDecider-u | 5.1 | ne | [x] |
 | 6.3 | Oluja na klasteru | 6.1, 6.2, 4.4 | da | [ ] |
 | 6.4 | Prekid bez obavještenja | 6.3 | da | [ ] |
 | 6.5 | Granica slota | 3.8 | dio | [ ] |

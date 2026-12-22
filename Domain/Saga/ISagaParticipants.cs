@@ -40,4 +40,10 @@ public interface ISagaParticipants
 
     /// <summary><c>IOrderService.FinishUnflownAsync</c>; ishod je <see cref="FinishUnflownOutcome"/>.</summary>
     Task<SagaCallResult> FinishUnflownAsync(FinishUnflownCall call, CancellationToken cancellationToken);
+
+    /// <summary><c>IDroneService.AbortAsync</c>; ishod je <see cref="AbortOutcome"/>, uz Aborted i k.</summary>
+    Task<SagaCallResult> AbortAsync(AbortCall call, CancellationToken cancellationToken);
+
+    /// <summary><c>IOrderService.StormRefundAsync</c>; ishod je <see cref="StormRefundOutcome"/>.</summary>
+    Task<SagaCallResult> StormRefundAsync(StormRefundCall call, CancellationToken cancellationToken);
 }

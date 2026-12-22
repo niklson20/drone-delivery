@@ -578,6 +578,12 @@ public sealed class SagaDeciderTests
 
         public FinishUnflownOutcome FinishUnflown { get; init; } = FinishUnflownOutcome.Ok;
 
+        public AbortOutcome Abort { get; init; } = AbortOutcome.Aborted;
+
+        public int AbortK { get; init; } = 1;
+
+        public StormRefundOutcome StormRefund { get; init; } = StormRefundOutcome.Ok;
+
         public Queue<ReserveOutcome> ReserveAnswers { get; } = new();
 
         public Queue<ConfirmEntryOutcome> ConfirmEntryAnswers { get; } = new();
@@ -596,6 +602,8 @@ public sealed class SagaDeciderTests
             ReleaseDroneCall => new SagaCallResult(ReleaseDrone),
             RefundChargeCall => new SagaCallResult(RefundCharge),
             FinishUnflownCall => new SagaCallResult(FinishUnflown),
+            AbortCall => new SagaCallResult(Abort) { AbortK = Abort == AbortOutcome.Aborted ? AbortK : null },
+            StormRefundCall => new SagaCallResult(StormRefund),
             _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Nepoznat poziv."),
         };
 

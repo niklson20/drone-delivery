@@ -373,7 +373,7 @@ Odluke sage su čista funkcija, a izvršavanje je odvojeno od Reliable Collectio
 
 **Jedan korak može imati više poziva**, ako je svaki idempotentan: Assigning poziva SetStatus u obradi pa Assign, a TakingOff poziva ConfirmEntry za sve parove, zatim TakeOff, pa SetStatus u letu. Poslije pada se ponavljaju svi pozivi tog koraka. Zato ConfirmEntry Closed u TakingOff ne kompenzuje odmah, nego prvo provjeri pivot preko Release drona (6.2).
 
-**Odluke i pozivi u kodu.** `Next` i `Apply` vraćaju `SagaDecision`: `Wait` (do trenutka ili do signala), `Save` (upiši novo stanje), `Call` (pozovi učesnika), `BeginTakeoff` (6.2), `Finish` (upiši Done i obriši iz `activeSagas` i `signals`, u jednoj transakciji) ili `Unexpected` (nemogući ishod: saga se ne mijenja, greška ide u log). Kada `Apply` vrati `Call`, to je sljedeći poziv istog koraka, a saga ostaje kakva je bila. Pozivi su zapisi u `Domain/Saga/SagaCalls.cs` (npr. `ReserveCall`) i nose sve argumente, pa ponovljen poziv šalje iste vrijednosti. Ishod je `SagaCallResult`: vrijednost enuma ishoda te metode i, uz nju, droneId ili closureId. `ISagaParticipants` ih prevodi u zahtjeve iz `Contracts`. Ovi zapisi, `SagaDecision` i `SagaWithSignals` (saga sa signalima, kako je vraća `ISagaStore`) su izuzetak od pravila `[DataContract]`: postoje samo u memoriji petlje, ne upisuju se u Reliable Collections i ne šalju se preko remoting-a, kao `SystemSnapshot` (db.md 11).
+**Odluke i pozivi u kodu.** `Next` i `Apply` vraćaju `SagaDecision`: `Wait` (do trenutka ili do signala), `Save` (upiši novo stanje), `Call` (pozovi učesnika), `BeginTakeoff` (6.2), `Finish` (upiši Done i obriši iz `activeSagas` i `signals`, u jednoj transakciji) ili `Unexpected` (nemogući ishod: saga se ne mijenja, greška ide u log). Kada `Apply` vrati `Call`, to je sljedeći poziv istog koraka, a saga ostaje kakva je bila. Pozivi su zapisi u `Domain/Saga/SagaCalls.cs` (npr. `ReserveCall`) i nose sve argumente, pa ponovljen poziv šalje iste vrijednosti. Ishod je `SagaCallResult`: vrijednost enuma ishoda te metode i, uz nju, droneId, closureId ili k (uz Abort). `ISagaParticipants` ih prevodi u zahtjeve iz `Contracts`. Ovi zapisi, `SagaDecision` i `SagaWithSignals` (saga sa signalima, kako je vraća `ISagaStore`) su izuzetak od pravila `[DataContract]`: postoje samo u memoriji petlje, ne upisuju se u Reliable Collections i ne šalju se preko remoting-a, kao `SystemSnapshot` (db.md 11).
 
 **Nepoznat ishod.** Svaki izuzetak iz poziva učesnika ili iz sopstvene transakcije znači nepoznat ishod. Saga ostaje u istom stanju, a isti korak se ponavlja poslije 200 ms, zatim 400 ms, 800 ms, 1,6 s i 2 s, uz slučajni pomak od ±20 %. Razmak se čuva samo u memoriji, pa nova primarna replika počinje odmah. Od 20. uzastopnog neuspjeha istog koraka svaki neuspjeh se upisuje u log kao greška, a ranije kao upozorenje; ponavljanje se nastavlja. Ponavlja se cijeli korak, ispočetka iz upisanog stanja sage, a ne samo poziv koji nije uspio: u TakingOff to su ponovo ConfirmEntry za sve parove, pa TakeOff. To je isto ono što radi nova primarna replika (5.4), a svi pozivi koraka su idempotentni.
 
@@ -476,7 +476,7 @@ Ulaz drona u slot F provjerava se tek kada F počne. Zato postoje samo dva sluč
 
 **Slanje obavještenja.** AirspaceService u `RunAsync` na primarnoj replici svakih `OutboxTickMs` (200 ms) šalje svaku poruku iz `stormOutbox` orkestratoru (`NotifyStormAsync`, particija `ForOrder(orderId)`). Poruka se briše kada odgovor bude Recorded ili Ignored. Dok je slanje pauzirano (testni režim, db.md 6), petlja ne šalje ništa. Orkestrator za sagu koja nije Done upisuje signal `{orderId}|storm|{closureId}` i vraća Recorded, a za završenu vraća Ignored.
 
-**Obrada u sagi.** `SagaDecider` uzima u obzir samo obavještenje za par koji saga drži u tekućem pokušaju (isti Attempt, sektor i slot, a par je Pending ili Reserved). Ostala obavještenja se zanemaruju.
+**Obrada u sagi.** `SagaDecider` uzima u obzir samo obavještenje za par koji saga drži u tekućem pokušaju (isti Attempt, sektor i slot, a par je Pending ili Reserved). Ostala obavještenja se zanemaruju. Ako takvih obavještenja ima više, važi ono sa najranijim At, a kada prije polijetanja postoje i otkazivanje i oluja, važi signal sa najranijim At (db.md 7).
 
 | Stanje sage | Šta se dešava |
 | --- | --- |
@@ -489,7 +489,7 @@ Signal `Aborted` od DroneService-a u stanju InFlight takođe vodi u StormReturni
 
 **StormReturning** ima tri poziva, svaki idempotentan:
 
-1. `Abort(orderId, closureId)`. Ishod Aborted daje k, koji se upisuje u `AbortK`. Ishod AlreadyDelivered vodi u SetStatus isporučena, pa Done sa Delivered.
+1. `Abort(orderId, closureId)`. Ishod Aborted daje k, koji se upisuje u `AbortK`. Ishod AlreadyDelivered vodi u SetStatus isporučena, pa Done sa Delivered. StormClosureId se tada briše, kao i StopReason, jer oluja nije pogodila isporučenu narudžbu (odluka uz 6.2, 22.12.2026.).
 2. Release za svaki par sa indeksom većim od k, obrnutim redom; ti parovi postaju Released. Parovi do k ostaju rezervisani kao istorija leta.
 3. `StormRefund`, pa Done sa Refunded i Storm.
 

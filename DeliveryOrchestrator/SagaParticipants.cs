@@ -118,6 +118,18 @@ internal sealed class SagaParticipants : ISagaParticipants
         return new SagaCallResult(result.Outcome);
     }
 
+    public async Task<SagaCallResult> AbortAsync(AbortCall call, CancellationToken cancellationToken)
+    {
+        var result = await Drones(call.ZoneId).AbortAsync(call.OrderId, call.ClosureId, cancellationToken);
+        return new SagaCallResult(result.Outcome) { AbortK = result.K };
+    }
+
+    public async Task<SagaCallResult> StormRefundAsync(StormRefundCall call, CancellationToken cancellationToken)
+    {
+        var result = await Orders(call.UserId).StormRefundAsync(call.UserId, call.OrderId, cancellationToken);
+        return new SagaCallResult(result.Outcome);
+    }
+
     private IOrderService Orders(string userId) =>
         _proxies.OrderService<IOrderService>(PartitionKeyHelper.ForAccount(userId));
 

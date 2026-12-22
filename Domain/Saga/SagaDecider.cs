@@ -3,10 +3,8 @@ namespace Domain;
 /// <summary>
 /// Odluke sage kao čiste funkcije (tech.md 5.5, T14). <see cref="Next"/> iz upisanog stanja kaže šta je
 /// sljedeće, a <see cref="Apply"/> iz poznatog ishoda poziva pravi novo stanje, po tabeli prelaza iz
-/// db.md 7. Rezervacija ide po tech.md 5.2, polijetanje po tech.md 6.2, a kompenzacija po tech.md 5.3.
-/// <para>
-/// Oluja se dodaje u cjelini 6: do tada saga u StormReturning samo čeka, a signali oluje se ne čitaju.
-/// </para>
+/// db.md 7. Rezervacija ide po tech.md 5.2, polijetanje po tech.md 6.2, kompenzacija po tech.md 5.3, a
+/// oluja po tech.md 7.
 /// </summary>
 public static class SagaDecider
 {
@@ -24,11 +22,11 @@ public static class SagaDecider
         ArgumentNullException.ThrowIfNull(signals);
         ArgumentNullException.ThrowIfNull(clock);
 
-        // Otkazivanje prije pivota (tech.md 5.1, korak 2). U Creating i Charging se primjenjuje tek poslije
-        // poznatog ishoda CreateAndHold ili Charge (db.md 7): uz Held saga kreće iz Assigning, a uz Charged
-        // iz WaitingTakeoff. Uz NoFunds ili TestFailure saga je već Done, pa se otkazivanje zanemaruje.
-        if (IsCancellable(saga.State) && signals.Any(signal => signal.Type == SignalType.Cancel))
-            return new SagaDecision.Save(Compensate(saga, OrderStatus.Cancelled, StopReason.UserCancelled, clock));
+        // Otkazivanje ili oluja prije pivota (tech.md 5.1, korak 2). U Creating i Charging se primjenjuje tek
+        // poslije poznatog ishoda CreateAndHold ili Charge (db.md 7): uz Held saga kreće iz Assigning, a uz
+        // Charged iz WaitingTakeoff. Uz NoFunds ili TestFailure saga je već Done, pa se signal zanemaruje.
+        if (IsStoppable(saga.State) && FirstStopSignal(saga, signals) is { } stop)
+            return new SagaDecision.Save(StopBeforeTakeoff(saga, stop, clock));
 
         return saga.State switch
         {
@@ -41,11 +39,9 @@ public static class SagaDecider
                 : new SagaDecision.Call(new ChargeCall(saga.UserId, saga.OrderId, DepartureSlotOf(saga))),
             SagaState.WaitingTakeoff => NextWaitingTakeoff(saga, clock),
             SagaState.TakingOff => new SagaDecision.Call(ConfirmEntry(saga, 0)),
-            SagaState.InFlight => signals.Any(signal => IsDelivered(signal, saga.OrderId))
-                ? new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.Delivered))
-                : new SagaDecision.Wait(null),
+            SagaState.InFlight => NextInFlight(saga, signals, clock),
             SagaState.Compensating => NextCompensating(saga),
-            SagaState.StormReturning => new SagaDecision.Wait(null),
+            SagaState.StormReturning => NextStormReturning(saga),
             SagaState.Done => new SagaDecision.Finish(saga),
             _ => throw new ArgumentOutOfRangeException(nameof(saga), saga.State, "Nepoznato stanje sage."),
         };
@@ -86,6 +82,19 @@ public static class SagaDecider
                 outcome == SetStatusOutcome.Ok
                     ? new SagaDecision.Finish(Stop(saga, SagaState.Done, OrderStatus.Delivered, null, clock))
                     : Unexpected(saga, $"SetStatus isporučena vratio {outcome}"),
+            (SagaState.StormReturning, AbortCall, AbortOutcome outcome) => ApplyAbort(saga, outcome, result.AbortK, clock),
+            (SagaState.StormReturning, SetStatusCall { Status: OrderStatus.Delivered }, SetStatusOutcome outcome) =>
+                outcome == SetStatusOutcome.Ok
+                    // Isporučenu narudžbu oluja nije pogodila (tech.md 7).
+                    ? new SagaDecision.Finish(
+                        Stop(saga, SagaState.Done, OrderStatus.Delivered, null, clock) with { StormClosureId = null })
+                    : Unexpected(saga, $"SetStatus isporučena vratio {outcome}"),
+            (SagaState.StormReturning, ReleaseSlotCall release, SlotReleaseOutcome) => ApplyReleaseSlot(saga, release, clock),
+            (SagaState.StormReturning, StormRefundCall, StormRefundOutcome outcome) =>
+                outcome == StormRefundOutcome.Ok
+                    // StopStatus i StopReason ostaju iz prelaza u StormReturning (db.md 7).
+                    ? new SagaDecision.Finish(Move(saga, SagaState.Done, clock))
+                    : Unexpected(saga, $"StormRefund vratio {outcome}"),
             (SagaState.Compensating, RefundChargeCall, RefundChargeOutcome outcome) =>
                 outcome == RefundChargeOutcome.Ok
                     ? new SagaDecision.Save(Touch(saga, clock) with { CompensationStep = CompensationStep.ReleaseSlots })
@@ -336,7 +345,7 @@ public static class SagaDecider
         {
             DroneReleaseOutcome.Ok => new SagaDecision.Save(
                 Compensate(saga, OrderStatus.Cancelled, StopReason.Storm, clock) with { StormClosureId = call.StormClosureId }),
-            // Pivot je pređen: korak se završava kao poslije TakeOff Ok, a oluja se obrađuje u letu (cjelina 6).
+            // Pivot je pređen: korak se završava kao poslije TakeOff Ok, a oluja se obrađuje u letu (tech.md 7).
             _ => new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.InFlight)),
         };
     }
@@ -359,10 +368,10 @@ public static class SagaDecider
     // Kompenzacija (tech.md 5.3).
 
     /// <summary>
-    /// Stanja iz kojih otkazivanje odmah vodi u Compensating (db.md 7). Creating i Charging čekaju ishod
-    /// svog poziva, jer FinishUnflown za već odbijenu narudžbu i za nevraćenu naplatu vraća NotAllowed.
+    /// Stanja iz kojih otkazivanje ili oluja odmah vodi u Compensating (db.md 7). Creating i Charging čekaju
+    /// ishod svog poziva, jer FinishUnflown za već odbijenu narudžbu i za nevraćenu naplatu vraća NotAllowed.
     /// </summary>
-    private static bool IsCancellable(SagaState state) =>
+    private static bool IsStoppable(SagaState state) =>
         state is SagaState.Assigning or SagaState.Reserving or SagaState.WaitingTakeoff;
 
     /// <summary>Prelaz u Compensating, sa prvim korakom kompenzacije za stanje iz kojeg saga staje.</summary>
@@ -427,10 +436,106 @@ public static class SagaDecider
         return null;
     }
 
-    // Korak 6: isporuka.
+    // Korak 6: isporuka ili prekid leta (tech.md 7).
 
-    private static bool IsDelivered(Signal signal, string orderId) =>
-        signal is { Type: SignalType.Flight, Flight: { Type: DroneEventType.Delivered } flight } && flight.OrderId == orderId;
+    private static SagaDecision NextInFlight(Saga saga, IReadOnlyCollection<Signal> signals, ISlotClock clock)
+    {
+        // Isporučen let se više ne može prekinuti, pa se obavještenje o oluji tada ne gleda.
+        if (FlightEvent(saga, signals, DroneEventType.Delivered) is not null)
+            return new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.Delivered));
+
+        // DroneService je već prekinuo let: važi oluja iz događaja, a ne iz obavještenja koje je možda stiglo.
+        var closureId = FlightEvent(saga, signals, DroneEventType.Aborted) is { } aborted
+            ? aborted.ClosureId ?? throw new InvalidOperationException("Događaj Aborted nema ClosureId.")
+            : FirstStorm(saga, signals)?.Storm?.ClosureId;
+
+        return closureId is null
+            ? new SagaDecision.Wait(null)
+            : new SagaDecision.Save(Stop(saga, SagaState.StormReturning, OrderStatus.Refunded, StopReason.Storm, clock)
+                with { StormClosureId = closureId });
+    }
+
+    private static DroneEvent? FlightEvent(Saga saga, IReadOnlyCollection<Signal> signals, DroneEventType type) =>
+        signals
+            .Where(signal => signal.Type == SignalType.Flight)
+            .Select(signal => signal.Flight)
+            .FirstOrDefault(flight => flight?.Type == type && flight.OrderId == saga.OrderId);
+
+    // Oluja (tech.md 7).
+
+    /// <summary>
+    /// Obavještenje za par koji saga drži u tekućem pokušaju: isti Attempt, sektor i slot, a par je Pending
+    /// ili Reserved. Ostala se zanemaruju, npr. za raniji pokušaj ili za već oslobođen par.
+    /// </summary>
+    private static bool IsStormForHeldPair(Saga saga, Signal signal) =>
+        signal is { Type: SignalType.Storm, Storm: { } notice }
+        && notice.OrderId == saga.OrderId
+        && notice.Attempt == saga.Attempt
+        && saga.Pairs.Any(pair =>
+            pair.SectorId == notice.SectorId && pair.Slot == notice.Slot && pair.State != PairState.Released);
+
+    /// <summary>Najranija oluja za par koji saga drži, ili null.</summary>
+    private static Signal? FirstStorm(Saga saga, IReadOnlyCollection<Signal> signals) =>
+        signals.Where(signal => IsStormForHeldPair(saga, signal)).MinBy(signal => signal.At);
+
+    /// <summary>
+    /// Signal koji zaustavlja sagu prije polijetanja: otkazivanje ili oluja, onaj sa najranijim At. Uz isti
+    /// At prednost ima otkazivanje (db.md 7).
+    /// </summary>
+    private static Signal? FirstStopSignal(Saga saga, IReadOnlyCollection<Signal> signals)
+    {
+        var cancel = signals.FirstOrDefault(signal => signal.Type == SignalType.Cancel);
+        var storm = FirstStorm(saga, signals);
+        return cancel is not null && (storm is null || cancel.At <= storm.At) ? cancel : storm;
+    }
+
+    private static Saga StopBeforeTakeoff(Saga saga, Signal stop, ISlotClock clock) => stop.Storm is { } notice
+        ? Compensate(saga, OrderStatus.Cancelled, StopReason.Storm, clock) with { StormClosureId = notice.ClosureId }
+        : Compensate(saga, OrderStatus.Cancelled, StopReason.UserCancelled, clock);
+
+    /// <summary>
+    /// Sljedeći poziv u StormReturning: Abort dok k nije poznat, zatim Release parova iza k obrnutim redom,
+    /// pa StormRefund. Parovi do k ostaju rezervisani kao istorija leta.
+    /// </summary>
+    private static SagaDecision NextStormReturning(Saga saga)
+    {
+        if (saga.AbortK is not int k)
+        {
+            var closureId = saga.StormClosureId
+                ?? throw new InvalidOperationException("Saga u stanju StormReturning nema StormClosureId.");
+            return new SagaDecision.Call(new AbortCall(saga.OrderId, ZoneIdOf(saga), closureId));
+        }
+
+        // Par sa indeksom k u nizu je (k + 1)-vi sektor rute.
+        for (var i = saga.Pairs.Length - 1; i >= k; i--)
+        {
+            var pair = saga.Pairs[i];
+            if (pair.State != PairState.Released)
+                return new SagaDecision.Call(new ReleaseSlotCall(saga.OrderId, saga.Attempt, pair.SectorId, pair.Slot));
+        }
+
+        return new SagaDecision.Call(new StormRefundCall(saga.UserId, saga.OrderId));
+    }
+
+    private static SagaDecision ApplyAbort(Saga saga, AbortOutcome outcome, int? abortK, ISlotClock clock)
+    {
+        switch (outcome)
+        {
+            case AbortOutcome.Aborted:
+                // Prvi sektor se upisuje pri polijetanju, pa je k od 1 do dužine rute (tech.md 6.2).
+                if (abortK is not int k || k < 1 || k > saga.Pairs.Length)
+                    throw new ArgumentException($"Uz Aborted mora doći k od 1 do {saga.Pairs.Length}, a ne {abortK}.", nameof(abortK));
+
+                return new SagaDecision.Save(Touch(saga, clock) with { AbortK = k });
+
+            case AbortOutcome.AlreadyDelivered:
+                return new SagaDecision.Call(new SetStatusCall(saga.UserId, saga.OrderId, OrderStatus.Delivered));
+
+            default:
+                // Let postoji od polijetanja i ostaje kao istorija (db.md 5).
+                return Unexpected(saga, $"Abort vratio {outcome}");
+        }
+    }
 
     // Zajedničko.
 
@@ -444,7 +549,7 @@ public static class SagaDecider
     }
 
     /// <summary>
-    /// Prelaz u Compensating ili Done sa konačnim stanjem i razlogom. Uz odbijanje se upisuje DecidedAt
+    /// Prelaz u Compensating, StormReturning ili Done sa konačnim stanjem i razlogom. Uz odbijanje se upisuje DecidedAt
     /// (db.md 7). Prvi korak kompenzacije postavlja <see cref="Compensate"/>.
     /// </summary>
     private static Saga Stop(Saga saga, SagaState to, OrderStatus status, StopReason? reason, ISlotClock clock) =>

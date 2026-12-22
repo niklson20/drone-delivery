@@ -49,6 +49,8 @@ public sealed class FakeSagaParticipants : ISagaParticipants
         ReleaseDroneCall c => c.OrderId,
         RefundChargeCall c => c.OrderId,
         FinishUnflownCall c => c.OrderId,
+        AbortCall c => c.OrderId,
+        StormRefundCall c => c.OrderId,
         _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Nepoznat poziv."),
     };
 
@@ -84,6 +86,12 @@ public sealed class FakeSagaParticipants : ISagaParticipants
 
     public Task<SagaCallResult> FinishUnflownAsync(FinishUnflownCall call, CancellationToken cancellationToken) =>
         AnswerAsync(call, new SagaCallResult(FinishUnflownOutcome.Ok), cancellationToken);
+
+    public Task<SagaCallResult> AbortAsync(AbortCall call, CancellationToken cancellationToken) =>
+        AnswerAsync(call, new SagaCallResult(AbortOutcome.Aborted) { AbortK = 1 }, cancellationToken);
+
+    public Task<SagaCallResult> StormRefundAsync(StormRefundCall call, CancellationToken cancellationToken) =>
+        AnswerAsync(call, new SagaCallResult(StormRefundOutcome.Ok), cancellationToken);
 
     private async Task<SagaCallResult> AnswerAsync(SagaCall call, SagaCallResult success, CancellationToken cancellationToken)
     {

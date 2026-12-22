@@ -27,7 +27,7 @@ Redoslijed i paralelan rad:
   - Zatvaranje sektora sa rezervacijom dovodi do signala u orkestratoru, a poruka nestaje iz `stormOutbox`.
   - Primarna replika AirspaceService-a oboreno odmah poslije CloseSector: obavještenje ipak stigne, i to jednom.
   - Poruka poslata dva puta daje jedan signal. Za završenu sagu ishod je Ignored.
-- [ ] **6.2 Oluja u SagaDecider-u.** Tabela „Obrada u sagi" i StormReturning iz tech.md 7.
+- [x] **6.2 Oluja u SagaDecider-u.** Tabela „Obrada u sagi" i StormReturning iz tech.md 7.
   Zavisi od: 5.1.
   Provjera (`Tests`):
   - obavještenje u svakom stanju sage vodi u ishod iz tabele

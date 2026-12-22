@@ -60,8 +60,18 @@ public sealed record ConfirmEntryCall(string OrderId, string SectorId, long Slot
 public sealed record TakeOffCall(string OrderId, string ZoneId, string[] Route, long DepartureSlot) : SagaCall;
 
 /// <summary>
+/// Prekid leta zbog oluje <paramref name="ClosureId"/>: <c>IDroneService.AbortAsync</c> na particiji
+/// <paramref name="ZoneId"/> (tech.md 7).
+/// </summary>
+public sealed record AbortCall(string OrderId, string ZoneId, string ClosureId) : SagaCall;
+
+/// <summary>Povrat novca za prekinut let: <c>IOrderService.StormRefundAsync</c> (tech.md 7).</summary>
+public sealed record StormRefundCall(string UserId, string OrderId) : SagaCall;
+
+/// <summary>
 /// Poznat ishod poziva: vrijednost enuma ishoda te metode (npr. <see cref="ReserveOutcome.Taken"/>) i
-/// podaci koji idu uz nju: droneId uz <see cref="AssignOutcome.Assigned"/>, closureId uz Closed.
+/// podaci koji idu uz nju: droneId uz <see cref="AssignOutcome.Assigned"/>, closureId uz Closed,
+/// k uz <see cref="AbortOutcome.Aborted"/>.
 /// Izuzetak iz poziva nije ishod; tada Apply se ne poziva, nego se isti poziv ponavlja.
 /// </summary>
 public sealed record SagaCallResult(Enum Outcome)
@@ -69,4 +79,7 @@ public sealed record SagaCallResult(Enum Outcome)
     public string? DroneId { get; init; }
 
     public string? ClosureId { get; init; }
+
+    /// <summary>Broj sektora koje je dron prošao prije prekida.</summary>
+    public int? AbortK { get; init; }
 }

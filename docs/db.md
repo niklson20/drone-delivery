@@ -365,7 +365,7 @@ RequestCancel vraća, redom provjere:
 | signal `cancel` već postoji | Accepted, bez novog upisa | 202 |
 | inače | Accepted, upisan signal | 202 |
 
-Signal ne mijenja razlog sage koja se već zaustavlja iz drugog razloga, npr. zbog oluje.
+Signal ne mijenja razlog sage koja se već zaustavlja iz drugog razloga, npr. zbog oluje. Ako petlja u istom čitanju nađe i otkazivanje i oluju za par koji saga drži, ili više takvih oluja, razlog i StormClosureId određuje signal sa najranijim At. Uz isti At prednost ima otkazivanje (odluka uz 6.2, 22.12.2026.).
 
 **Parovi.** Par je Pending prije poziva Reserve, a Reserved poslije uspjeha. Kompenzacija obrnutim redom oslobađa i Reserved i Pending. To je bezbjedno, jer Release provjerava vlasnika.
 

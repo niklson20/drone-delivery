@@ -251,6 +251,8 @@ public sealed class SagaRunner
         ReleaseDroneCall release => _participants.ReleaseDroneAsync(release, cancellationToken),
         RefundChargeCall refund => _participants.RefundChargeAsync(refund, cancellationToken),
         FinishUnflownCall finish => _participants.FinishUnflownAsync(finish, cancellationToken),
+        AbortCall abort => _participants.AbortAsync(abort, cancellationToken),
+        StormRefundCall refund => _participants.StormRefundAsync(refund, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(call), call, "Nepoznat poziv učesnika."),
     };
 
