@@ -101,7 +101,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 4.6 | Forma | 4.5 | da | [x] |
 | 4.7 | Osnovni tok (O1) | 4.4, 4.6, 3.12 | da | [x] |
 | 5.1 | Kompenzacije u SagaDecider-u | 4.1 | ne | [x] |
-| 5.2 | Konačna stanja na klasteru | 5.1, 5.3, 5.4 | da | [ ] |
+| 5.2 | Konačna stanja na klasteru | 5.1, 5.3, 5.4 | da | [x] |
 | 5.3 | Otkazivanje | 4.3, 4.5 | da | [x] |
 | 5.4 | Testni režim | 4.3, 4.5 | da | [x] |
 | 5.5 | Checker kao ruta | 2.8b, 2.8c, 4.3 | da | [ ] |
