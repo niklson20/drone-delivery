@@ -71,7 +71,7 @@ Redoslijed i paralelan rad:
 
   Zavisi od: 5.5.
   Provjera: na stanju poslije 5.2 ispisuje 0 kršenja. Pokrenuta dok je narudžba u toku, čeka njen kraj, pa ispisuje 0 kršenja.
-- [ ] **5.7 kompenzacije.ps1.** Za k = 1–4, uz T = 5 s:
+- [x] **5.7 kompenzacije.ps1.** Za k = 1–4, uz T = 5 s:
   - Naručuje za (4, 3) kao user1, sa novim ključem i `X-Fail-Step: k`.
   - Čeka konačno stanje, najviše 60 s.
   - Ispisuje stanje i razlog narudžbe, Balance i Held računa, stanja tri drona zone 0 i slotove koje narudžba drži.
