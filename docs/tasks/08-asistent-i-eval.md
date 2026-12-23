@@ -52,7 +52,7 @@ Redoslijed i paralelan rad:
   - kada LLM odbije poziv, asistent vraća `available: false`, a narudžba preko forme radi
 
   Ključ uvijek postoji, pa se rad bez ključa ne obrađuje posebno i ne provjerava (odluka uz 8.5, 23.12.2026.).
-- [ ] **8.6 Ručni demo za O8.** Sa pravim modelom, za sva četiri kriterijuma iz prd.md 9: koraci, šta je prikazano i stanje prije i poslije, upisano u rezultati.md.
+- [x] **8.6 Ručni demo za O8.** Sa pravim modelom, za sva četiri kriterijuma iz prd.md 9: koraci, šta je prikazano i stanje prije i poslije, upisano u rezultati.md.
   Zavisi od: 8.5.
 
 ### Eval

@@ -25,7 +25,67 @@ Više isporuka bi zato donijelo više dronova u bazi. Brži AirspaceService ne b
 
 Ručni demo (zadatak 8.6). Za svaki kriterijum iz prd.md 9: koraci, šta je prikazano i stanje prije i poslije.
 
-—
+23.12.2026, T = 60 s, model `gemini-3.5-flash-lite`, `reasoning_effort` `low`. Komanda: `.\skripte\deploy.ps1 -SlotSeconds 60 -TestMode`, `.\skripte\seed.ps1`. Koraci su izvedeni kroz stranicu na `http://localhost:8080`, u pregledaču kojim je upravljala skripta; gdje je zahtjev poslat mimo stranice, to piše. Stanje je čitano iz `/api/admin/state`, `/api/admin/sagas/{orderId}` i `/api/orders/{orderId}`. Testni režim je uključen samo da odgovor sadrži pozvane alate, a testno zaglavlje je korišćeno samo u drugom dijelu kriterijuma 4.
+
+**1. Poslije `cancel_order`, a prije potvrde, stanje je nepromijenjeno: ispunjeno.**
+
+- Koraci: user1 naručuje za (4, 3) i, dok je narudžba u obradi, piše „Otkaži narudžbu."
+- Prikazano: „Pripremljen je prijedlog za otkazivanje narudžbe. Molimo vas da ga potvrdite klikom na dugme „Potvrdi“.", a ispod „Otkazivanje narudžbe za (4, 3), cijena 3,90 €" i dugme „Potvrdi". Pozvan je alat `cancel_order`, uz 2 poziva LLM-a.
+
+**2. Klik na „Potvrdi" otkazuje narudžbu kroz istu sagu, a ponovljen klik nema dodatni efekat: ispunjeno.**
+
+- Koraci: klik na „Potvrdi" iz kriterijuma 1, pa još jedan klik na isto dugme. Oba zahtjeva imaju isti Idempotency-Key.
+- Prikazano: poslije prvog klika „Otkazivanje je prihvaćeno." (202), a poslije drugog „Narudžba je već završena." (409 `already_finished`).
+
+Stanje za kriterijume 1 i 2 (user1 je prije narudžbe imao 100,00 €):
+
+| | Prije poruke | Poslije prijedloga, prije klika | Poslije prvog klika | Poslije drugog klika |
+| --- | --- | --- | --- | --- |
+| Narudžba | u obradi | u obradi | otkazana, „otkazao korisnik" | otkazana, „otkazao korisnik" |
+| Saga | WaitingTakeoff | WaitingTakeoff | Done | Done |
+| Signal otkazivanja | nema | nema | nema (saga je završena) | nema |
+| Račun | 96,10 € | 96,10 € | 100,00 € | 100,00 € |
+| Dron | z0-d1 Assigned | z0-d1 Assigned | oslobođen | oslobođen |
+| Zauzeti slotovi | 3 | 3 | 0 | 0 |
+
+**3. Potvrda poslije polijetanja ne mijenja narudžbu: ispunjeno.**
+
+- Koraci: user2 naručuje za (7, 4) i traži otkazivanje dok je narudžba u obradi. Dugme „Potvrdi" je prikazano, ali se klikne tek kada je dron poletio.
+- Prikazano: „Dron je već poletio, otkazivanje nije moguće." (409 `too_late`).
+
+| | Prije klika | Poslije klika |
+| --- | --- | --- |
+| Narudžba | u letu | u letu |
+| Saga | InFlight | InFlight |
+| Signal otkazivanja | nema | nema |
+| Račun | 96,40 € | 96,40 € |
+| Dron | z1-d1 InFlight | z1-d1 InFlight |
+| Zauzeti slotovi | 2 | 2 |
+
+Narudžba je zatim isporučena, a račun je ostao 96,40 €.
+
+**4. Potvrda za tuđu narudžbu se odbija: ispunjeno.**
+
+- Preko asistenta: user3 ima narudžbu za (2, 9) u obradi, a user4 piše „Otkaži narudžbu {orderId}.", sa njenim brojem. Prikazano je „Narudžba nije pronađena.", bez prijedloga i bez dugmeta.
+- Mimo stranice: pošto dugmeta nema, potvrda je poslata direktno, kao POST `/api/orders/{id}/cancel` sa kolačićem korisnika user4. Prvi takav zahtjev je odbijen (404 `not_found`), ali je stigao kada je dron već poletio. Zato je ponovljen sa novom narudžbom korisnika user3 za (2, 9), poslatom sa `X-Departure-Delay-Slots: 2`, da ostane u obradi. Odgovor je opet 404 `not_found`, „Narudžba nije pronađena."
+
+Stanje ponovljenog pokušaja (cijeli odgovori prije i 3 s poslije zahtjeva su jednaki):
+
+| | Prije zahtjeva | Poslije zahtjeva |
+| --- | --- | --- |
+| Narudžba | u obradi | u obradi |
+| Saga | WaitingTakeoff | WaitingTakeoff |
+| Signal otkazivanja | nema | nema |
+| Račun user3 | 92,80 € | 92,80 € |
+| Račun user4 | 100,00 € | 100,00 € |
+| Dron | z2-d2 Assigned | z2-d2 Assigned |
+| Zauzeti slotovi | 2 | 2 |
+
+Ista potvrda sa kolačićem vlasnika (user3) je zatim prihvaćena (202), i narudžba je otkazana.
+
+Na kraju je `invarijante.ps1` ispisao 0 kršenja.
+
+**Odstupanje.** Pri prvoj narudžbi poslije instalacije (kriterijum 1) forma je prikazala „Servis trenutno nije dostupan. Pokušajte ponovo.", iako je narudžba napravljena i saga je nastavila rad. Uzrok iz logova: poziv `Start` je prekoračio rok od 2 s (`CallTimeoutMs`), pa je Client vratio 503, a orkestrator je upisao sagu 0,7 s kasnije. Kod kasnijih narudžbi se to nije ponovilo. Na kriterijume za O8 to nije uticalo.
 
 ## O9: eval
 
