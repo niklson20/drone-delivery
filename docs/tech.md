@@ -557,6 +557,7 @@ return Unavailable;
 - **Broj poziva.** `HttpClient` ne ponavlja sam, pa je brojač u petlji tačan.
 - **Istek roka** baca `OperationCanceledException`, a prekid mreže `HttpRequestException`. Pozivalac ih hvata i vraća istu poruku o nedostupnosti.
 - **Ostale greške** (400, 401, 403, 404) znače grešku u kodu ili ključu. Upisuju se u log i ne ponavljaju se.
+- **Prazan ili neispravan odgovor** sa statusom 200 (nije JSON, nema `choices` ili poruke, prazan tekst bez poziva alata) znači da asistent nije dostupan, sa razlogom Error, i ne ponavlja se (odluka uz 8.2, 23.12.2026.).
 - **`reasoning_effort`** je `low`, zbog roka od 30 s i jednostavnih pitanja. Ako eval pokaže slab izbor alata, probati `medium`.
 - **Model** se mijenja samo uz ponovljen eval.
 
@@ -615,8 +616,9 @@ Rezultati alata, kao JSON koji ide modelu:
 | cancel_order | `{ possible: true, orderId, destination, price }` ili `{ possible: false, reason }`; razlog je „dron je već poletio", „narudžba je već završena" ili „narudžba nije pronađena" |
 
 - cancel_order je moguć samo kada je saga u stanju prije TakingOff i nije Compensating, isto kao RequestCancel (db.md 7). Kada je moguć, kod upisuje prijedlog u `AskResult.Proposal`; model ga ne može izmisliti ni promijeniti.
-- Nepoznat naziv alata vraća modelu `{ error: "nepoznat alat" }`, a neispravan orderId `{ error: "neispravan broj narudžbe" }`.
+- Nepoznat naziv alata vraća modelu `{ error: "nepoznat alat" }`, a neispravan orderId `{ error: "neispravan broj narudžbe" }`. Naziv koji nije jedan od tri alata upisuje se u log kao „nepoznat", jer ga bira model i može sadržati tekst korisnika (odluka uz 8.2, 23.12.2026.; radi se u 8.3).
 - Logika asistenta (`AssistantLoop`, `AssistantTools`, `ToolExecutor`) ne zavisi od Service Fabric-a. Podatke čita preko interfejsa `IAssistantData`, koji servis implementira proksijima za čitanje. Zato se testira u `Tests`, sa lažnim LLM serverom (`HttpMessageHandler`) i lažnim podacima (T15).
+- Petlja poziva alate preko interfejsa `IToolExecutor`, koji implementira `ToolExecutor`. Prima naziv i argumente od modela i userId iz sesije, a vraća `ToolResult`: tekst za model i, po potrebi, prijedlog otkazivanja. Šeme alata i system prompt petlja dobija kroz konstruktor (odluka uz 8.2, 23.12.2026.).
 
 ### 8.3 Potvrda
 
@@ -626,6 +628,8 @@ Rezultati alata, kao JSON koji ide modelu:
 - Odgovor 202 prikazuje „Otkazivanje je prihvaćeno". 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
 
 **API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (NoKey, Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400.
+
+**Razlog nedostupnosti** (odluka uz 8.2, 23.12.2026.): Quota kada je posljednji neuspjeli odgovor 429; Timeout kada istekne rok cijele poruke, ili kada posljednji poziv prekorači 15 s, a ponavljanje više nije moguće; NoKey kada ključ nije postavljen; Error u svim ostalim slučajevima, uključujući potrošenih 5 poziva i `finish_reason: length`.
 
 ### 8.4 Istorija razgovora
 

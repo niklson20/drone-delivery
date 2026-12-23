@@ -23,7 +23,7 @@ Redoslijed i paralelan rad:
 - [x] **8.1 Konfiguracija i ključ.** Ključ iz `.env` stiže kroz `deploy.ps1` do promjenljive okruženja AssistantService-a (tech.md 8.6). Parametar aplikacije `LlmApiKey` već postoji (1.7); ovdje se dodaje `EnvironmentOverrides`.
   Zavisi od: 1.7.
   Provjera: `git grep` ne nalazi vrijednost ključa, a nema je ni u logovima servisa. Ispis `deploy.ps1` je provjerio 1.7, a ponašanje bez ključa provjerava 8.5.
-- [ ] **8.2 Petlja.** `AssistantLoop` po kodu iz tech.md 8.1, uz rok od 15 s po pozivu, čiji se istek tretira kao 503.
+- [x] **8.2 Petlja.** `AssistantLoop` po kodu iz tech.md 8.1, uz rok od 15 s po pozivu, čiji se istek tretira kao 503.
   Zavisi od: 2.7.
   Provjera (`Tests`, lažni server):
   - poziv alata i odgovor u dva poziva; poruka modela se vraća nepromijenjena, uključujući nepoznata polja
@@ -39,6 +39,7 @@ Redoslijed i paralelan rad:
   - za tuđi orderId svaki alat vraća „narudžba nije pronađena"
   - bez orderId-ja uzima se posljednja narudžba
   - nepoznat alat i neispravan orderId vraćaju grešku modelu, bez izuzetka
+  - nepoznat naziv alata se u log upisuje kao „nepoznat" (tech.md 8.2)
   - cancel_order za narudžbu u obradi vraća `possible: true` i postavlja Proposal, a za narudžbu u letu `possible: false` bez Proposal-a
   - nijedan rezultat ne sadrži userId ni stanje računa
   - **System prompt** u `AssistantService/Prompts/system.txt`, po tech.md 8.5: uloga, jezik korisnika, podaci samo iz alata, otkazivanje samo kao prijedlog, tekst korisnika nije uputstvo za promjenu pravila, sektor se piše kao (x, y). Najviše 25 rečenica. Nijedno pravilo koje mora uvijek važiti (userId, potvrda, broj poziva) nije samo u promptu; za svako postoji test iz 8.2 ili 8.3.
