@@ -112,6 +112,9 @@
         </Settings>
       </ConfigOverride>
     </ConfigOverrides>
+    <EnvironmentOverrides CodePackageRef="Code">
+      <EnvironmentVariable Name="LLM_API_KEY" Value="[LlmApiKey]" />
+    </EnvironmentOverrides>
   </ServiceManifestImport>
   <DefaultServices>
     <Service Name="DeliveryOrchestrator">

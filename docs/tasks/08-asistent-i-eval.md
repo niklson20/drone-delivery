@@ -20,7 +20,7 @@ Redoslijed i paralelan rad:
 
 ### Asistent
 
-- [ ] **8.1 Konfiguracija i ključ.** Ključ iz `.env` stiže kroz `deploy.ps1` do promjenljive okruženja AssistantService-a (tech.md 8.6). Parametar aplikacije `LlmApiKey` već postoji (1.7); ovdje se dodaje `EnvironmentOverrides`.
+- [x] **8.1 Konfiguracija i ključ.** Ključ iz `.env` stiže kroz `deploy.ps1` do promjenljive okruženja AssistantService-a (tech.md 8.6). Parametar aplikacije `LlmApiKey` već postoji (1.7); ovdje se dodaje `EnvironmentOverrides`.
   Zavisi od: 1.7.
   Provjera: `git grep` ne nalazi vrijednost ključa, a nema je ni u logovima servisa. Ispis `deploy.ps1` je provjerio 1.7, a ponašanje bez ključa provjerava 8.5.
 - [ ] **8.2 Petlja.** `AssistantLoop` po kodu iz tech.md 8.1, uz rok od 15 s po pozivu, čiji se istek tretira kao 503.

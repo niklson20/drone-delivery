@@ -15,6 +15,10 @@
         <ConsoleRedirection FileRetentionCount="5" FileMaxSizeInKb="2048" />
       </ExeHost>
     </EntryPoint>
+    <EnvironmentVariables>
+      <!-- Vrijednost postavlja ApplicationManifest.xml iz parametra LlmApiKey (tech.md 8.6). -->
+      <EnvironmentVariable Name="LLM_API_KEY" Value="" />
+    </EnvironmentVariables>
   </CodePackage>
 
   <ConfigPackage Name="Config" Version="1.0.0" />
