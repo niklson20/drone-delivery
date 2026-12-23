@@ -612,11 +612,12 @@ Rezultati alata, kao JSON koji ide modelu:
 | Alat | Rezultat |
 | --- | --- |
 | get_order_status | `{ found, orderId, destination, status, reason, expectedDelivery, price }`; bez narudžbe `{ found: false, message: "narudžba nije pronađena" }`, a bez ijedne narudžbe `"korisnik nema narudžbi"` |
-| explain_delay | `{ found, status, reason, failedAttempts: [{ attempt, sector, time, cause }], closures: [{ sector, from, to, since }] }`; `cause` je „zauzet" ili „zatvoren", a `closures` su zatvaranja sektora rute koja važe od polaska prvog pokušaja |
+| explain_delay | `{ found, status, reason, failedAttempts: [{ attempt, sector, time, cause }], closures: [{ sector, from, to, since }] }`; `cause` je „zauzet" (Taken), „zatvoren" (Closed) ili „propušten polazak" (SlotStarted i AlreadyReleased), a `closures` su zatvaranja sektora rute koja se preklapaju sa slotovima od s0 prvog pokušaja do s0 + d − 1 posljednjeg; `from` i `to` su početak i kraj zatvaranja, a `since` trenutak kada je zadato. Bez narudžbe kao get_order_status (odluka uz 8.3, 23.12.2026.) |
 | cancel_order | `{ possible: true, orderId, destination, price }` ili `{ possible: false, reason }`; razlog je „dron je već poletio", „narudžba je već završena" ili „narudžba nije pronađena" |
 
 - cancel_order je moguć samo kada je saga u stanju prije TakingOff i nije Compensating, isto kao RequestCancel (db.md 7). Kada je moguć, kod upisuje prijedlog u `AskResult.Proposal`; model ga ne može izmisliti ni promijeniti.
 - Nepoznat naziv alata vraća modelu `{ error: "nepoznat alat" }`, a neispravan orderId `{ error: "neispravan broj narudžbe" }`. Naziv koji nije jedan od tri alata upisuje se u log kao „nepoznat", jer ga bira model i može sadržati tekst korisnika (odluka uz 8.2, 23.12.2026.; radi se u 8.3).
+- Kada čitanje podataka ne uspije (timeout, pad replike), alat vraća modelu `{ error: "podaci trenutno nisu dostupni" }`, a izuzetak ide samo u log (odluka uz 8.3, 23.12.2026.).
 - Logika asistenta (`AssistantLoop`, `AssistantTools`, `ToolExecutor`) ne zavisi od Service Fabric-a. Podatke čita preko interfejsa `IAssistantData`, koji servis implementira proksijima za čitanje. Zato se testira u `Tests`, sa lažnim LLM serverom (`HttpMessageHandler`) i lažnim podacima (T15).
 - Petlja poziva alate preko interfejsa `IToolExecutor`, koji implementira `ToolExecutor`. Prima naziv i argumente od modela i userId iz sesije, a vraća `ToolResult`: tekst za model i, po potrebi, prijedlog otkazivanja. Šeme alata i system prompt petlja dobija kroz konstruktor (odluka uz 8.2, 23.12.2026.).
 
@@ -658,7 +659,7 @@ Parametar aplikacije je vidljiv u Service Fabric Explorer-u, što je prihvatljiv
 | Parametar | Podrazumijevano | Servisi |
 | --- | --- | --- |
 | SlotSeconds | 60 | svi |
-| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService, OrderService i Client (AirspaceService, OrderService i Client samo da naprave `SystemSlotClock`; prozor za polijetanje ne koriste) |
+| TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService, OrderService, Client i AssistantService (posljednja četiri samo da naprave `SystemSlotClock`; prozor za polijetanje ne koriste; AssistantService ga dobija u zadatku 8.5, odluka uz 8.3, 23.12.2026.) |
 | DefaultClosureSlots | 10 | AirspaceService |
 | SagaTickMs | 200 | DeliveryOrchestrator |
 | DroneTickMs | 200 | DroneService |

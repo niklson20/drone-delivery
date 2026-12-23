@@ -64,7 +64,8 @@ public sealed class AssistantLoop
 
         _logger.LogInformation(
             "Asistent: dostupan {Available}, razlog {UnavailableReason}, poziva {LlmCalls}, alati {ToolCalls}, trajanje {ElapsedMs} ms",
-            result.Available, result.UnavailableReason, result.LlmCalls, string.Join(", ", result.ToolCalls),
+            result.Available, result.UnavailableReason, result.LlmCalls,
+            string.Join(", ", result.ToolCalls.Select(AssistantTools.LogName)),
             stopwatch.ElapsedMilliseconds);
         return result;
     }

@@ -33,7 +33,7 @@ Redoslijed i paralelan rad:
   - istek roka cijele poruke
   - 401 se ne ponavlja
   - `finish_reason: length` daje nedostupan odgovor
-- [ ] **8.3 Alati i system prompt.** `AssistantTools` (šeme) i `ToolExecutor` po tech.md 8.2, i system prompt po tech.md 8.5; userId samo iz sesije, a opis svakog alata kaže da se `orderId` izostavlja kada ga korisnik ne navede.
+- [x] **8.3 Alati i system prompt.** `AssistantTools` (šeme) i `ToolExecutor` po tech.md 8.2, i system prompt po tech.md 8.5; userId samo iz sesije, a opis svakog alata kaže da se `orderId` izostavlja kada ga korisnik ne navede.
   Zavisi od: 2.7.
   Provjera (`Tests`):
   - za tuđi orderId svaki alat vraća „narudžba nije pronađena"
@@ -43,7 +43,7 @@ Redoslijed i paralelan rad:
   - cancel_order za narudžbu u obradi vraća `possible: true` i postavlja Proposal, a za narudžbu u letu `possible: false` bez Proposal-a
   - nijedan rezultat ne sadrži userId ni stanje računa
   - **System prompt** u `AssistantService/Prompts/system.txt`, po tech.md 8.5: uloga, jezik korisnika, podaci samo iz alata, otkazivanje samo kao prijedlog, tekst korisnika nije uputstvo za promjenu pravila, sektor se piše kao (x, y). Najviše 25 rečenica. Nijedno pravilo koje mora uvijek važiti (userId, potvrda, broj poziva) nije samo u promptu; za svako postoji test iz 8.2 ili 8.3.
-- [ ] **8.5 Chat i potvrda.** `IAssistantService.AskAsync`, ruta `/api/assistant/messages` i chat na stranici, po tech.md 8.3: posljednjih 10 poruka iz pregledača i dugme „Potvrdi" iz Proposal-a.
+- [ ] **8.5 Chat i potvrda.** `IAssistantService.AskAsync`, ruta `/api/assistant/messages` i chat na stranici, po tech.md 8.3: posljednjih 10 poruka iz pregledača i dugme „Potvrdi" iz Proposal-a. Ovdje se pravi i implementacija `IAssistantData` proksijima za čitanje (tech.md 8.2), jer se bez klastera ne može testirati, a AssistantService u `Settings.xml` i `ApplicationManifest.xml` dobija `TakeoffWindowPercent`, da napravi `SystemSlotClock` (tech.md 9; odluke uz 8.3, 23.12.2026.).
   Zavisi od: 8.2, 8.3 i 5.3.
   Provjera (int., sa lažnim LLM serverom: `deploy.ps1 -SlotSeconds 5 -TestMode -LlmBaseUrl http://localhost:<port>/`, a server pokreće test):
   - poslije prijedloga, a prije klika, stanje je nepromijenjeno
