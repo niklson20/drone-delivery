@@ -12,7 +12,7 @@
   - (`Tests`) nad 20 saga sa poznatim vremenima p95 je jednak ručno izračunatom, metodom najbližeg ranga
   - (`Tests`) propusnost, broj po stanju i broj odbijenih po razlogu odgovaraju ulazu; sage van intervala se ne broje
   - (int.) poslije 5.2 ruta vraća bar po jednu odbijenu narudžbu za InsufficientFunds, NoDrone i NoSlot
-- [ ] **7.2 opterecenje.ps1.**
+- [x] **7.2 opterecenje.ps1.**
   - Parametri: `-Count 100`, `-IntervalSeconds 3`, `-X 4`, `-Y 3`.
   - Šalje narudžbu na svake 3 s, redom kao user1–user10, svaku sa novim ključem, i ne čeka odgovor prethodne prije sljedeće. Poslije 100 narudžbi slanje traje 5 minuta.
   - Pamti vrijeme početka, pa čeka da `activeSagaCount` bude 0 i da svih 100 narudžbi bude u konačnom stanju.

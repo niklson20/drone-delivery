@@ -117,7 +117,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 6.7 | Pad replike tokom sage | 4.4, 5.2 | da | [x] |
 | 6.8 | failover.ps1 | 5.4, 5.6 | da | [x] |
 | 7.1 | Metrike | 4.3 | dio | [x] |
-| 7.2 | opterecenje.ps1 | 7.1, 5.6 | da | [ ] |
+| 7.2 | opterecenje.ps1 | 7.1, 5.6 | da | [x] |
 | 7.3 | Mjerenja i objašnjenje | 7.2, cjelina 6 | da | [ ] |
 | 8.1 | Konfiguracija i ključ | 1.7 | da | [ ] |
 | 8.2 | Petlja asistenta | 2.7 | ne | [ ] |
