@@ -17,6 +17,10 @@
         th, td { border-bottom: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
         #message { min-height: 1.5rem; }
         .error { color: #b00020; }
+        #chatLog { border: 1px solid #ccc; height: 18rem; overflow-y: auto; padding: .6rem; margin-bottom: .6rem; }
+        #chatLog p { margin: .3rem 0; white-space: pre-wrap; }
+        #chatText { width: 30rem; max-width: 100%; }
+        .proposal { border: 1px solid #ccc; padding: .6rem; margin: .4rem 0; }
     </style>
 </head>
 <body>
@@ -61,6 +65,14 @@
         </thead>
         <tbody id="orders"></tbody>
     </table>
+
+    <h2>Asistent</h2>
+    <div id="chatLog" aria-live="polite"></div>
+    <form id="chatForm">
+        <input type="text" id="chatText" aria-label="Poruka asistentu" autocomplete="off" required
+               maxlength="@Contracts.AskRequest.MaxTextLength" disabled="@(!signedIn)" />
+        <button type="submit" id="chatSend" disabled="@(!signedIn)">Pošalji</button>
+    </form>
 
     <script>
         'use strict';
@@ -210,6 +222,120 @@
 
             refresh();
             setInterval(refresh, 1000);
+
+            const maxTextLength = @Contracts.AskRequest.MaxTextLength;
+            const maxHistory = @Contracts.AskRequest.MaxHistory;
+            const chatForm = document.getElementById('chatForm');
+            const chatText = document.getElementById('chatText');
+            const chatSend = document.getElementById('chatSend');
+            const chatLog = document.getElementById('chatLog');
+            // Istorija je samo u pregledaču i šalje se uz svaku poruku (tech.md 8.4).
+            let history = [];
+
+            function addToLog(element) {
+                chatLog.appendChild(element);
+                chatLog.scrollTop = chatLog.scrollHeight;
+            }
+
+            function addChatLine(author, text, isError) {
+                const line = document.createElement('p');
+                line.textContent = author + ': ' + text;
+                if (isError) line.className = 'error';
+                addToLog(line);
+                return line;
+            }
+
+            // Odgovor asistenta može biti duži od granice, a server bi tada odbio sljedeću poruku.
+            // Zamjenski par (npr. emoji) se ne siječe na pola.
+            function historyText(text) {
+                const cut = text.trim().slice(0, maxTextLength);
+                return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+            }
+
+            // Dugme se pravi iz strukturiranog prijedloga, a ne iz teksta modela (tech.md 8.3).
+            function addProposal(proposal) {
+                const box = document.createElement('div');
+                box.className = 'proposal';
+                const text = document.createElement('p');
+                text.textContent = 'Otkazivanje narudžbe za (' + proposal.x + ', ' + proposal.y + '), cijena ' + formatPrice(proposal.priceCents);
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = 'Potvrdi';
+                const outcome = document.createElement('p');
+                box.append(text, button, outcome);
+
+                // Jedan ključ po prikazanom dugmetu, pa ponovljen klik šalje isti.
+                const key = crypto.randomUUID();
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    try {
+                        const response = await fetch('/api/orders/' + encodeURIComponent(proposal.orderId) + '/cancel', {
+                            method: 'POST',
+                            headers: { 'Idempotency-Key': key }
+                        });
+                        if (response.status === 401) {
+                            location.reload();
+                            return;
+                        }
+                        outcome.className = response.status === 202 ? '' : 'error';
+                        outcome.textContent = response.status === 202 ? 'Otkazivanje je prihvaćeno.' : await cancelErrorText(response);
+                        refresh();
+                    } catch {
+                        outcome.className = 'error';
+                        outcome.textContent = 'Servis trenutno nije dostupan. Pokušajte ponovo.';
+                    } finally {
+                        button.disabled = false;
+                    }
+                });
+                addToLog(box);
+            }
+
+            async function cancelErrorText(response) {
+                const body = await response.json().catch(() => null);
+                if (body && body.error === 'too_late') return 'Dron je već poletio, otkazivanje nije moguće.';
+                if (body && body.error === 'already_finished') return 'Narudžba je već završena.';
+                return body && body.message ? body.message : 'Greška ' + response.status + '.';
+            }
+
+            chatForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const text = chatText.value.trim();
+                if (!text) return;
+
+                chatSend.disabled = true;
+                chatText.value = '';
+                addChatLine('Vi', text, false);
+                const waiting = addChatLine('Asistent', '…', false);
+                try {
+                    const response = await fetch('/api/assistant/messages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: text, history: history })
+                    });
+                    if (response.status === 401) {
+                        location.reload();
+                        return;
+                    }
+                    if (!response.ok) {
+                        addChatLine('Asistent', await errorText(response), true);
+                        return;
+                    }
+                    const answer = await response.json();
+                    addChatLine('Asistent', answer.text, !answer.available);
+                    if (answer.available) {
+                        history = history.concat(
+                            { role: 'user', text: historyText(text) },
+                            { role: 'assistant', text: historyText(answer.text) }).slice(-maxHistory);
+                    }
+                    if (answer.proposal) addProposal(answer.proposal);
+                } catch {
+                    addChatLine('Asistent', 'Servis trenutno nije dostupan. Pokušajte ponovo.', true);
+                } finally {
+                    waiting.remove();
+                    chatSend.disabled = false;
+                    chatText.focus();
+                }
+            });
         }
     </script>
 </body>

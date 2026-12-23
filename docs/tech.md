@@ -178,7 +178,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | POST `/api/orders` | `{ x, y }` i zaglavlje `Idempotency-Key` | 202 + `Location`, 400, 401, 409, 503 |
 | GET `/api/orders`, `/api/orders/{id}` | narudžbe prijavljenog korisnika | 200, 401, 404 |
 | POST `/api/orders/{id}/cancel` | potvrda otkazivanja, sa `Idempotency-Key`; ishodi u db.md 7 | 202, 400, 401, 404, 409, 503 |
-| POST `/api/assistant/messages` | `{ text, history }` | 200 `{ text, proposal? }` |
+| POST `/api/assistant/messages` | `{ text, history }`; oblik u 8.3 | 200 `{ available, text, proposal? }`, 400, 401, 503 |
 | POST `/api/admin/seed` | početno stanje | 200 |
 | POST `/api/admin/closures` | `{ closureId, x, y, slots }`; closureId je GUID, a slots od 1 do 100 | 200 `{ outcome, fromSlot, toSlot, affectedOrders }`, 400, 503 |
 | GET `/api/admin/state` | `{ currentSlot, slotSeconds, testMode, accounts, drones, activeSlots, orderCount, activeSagaCount }`; računi sa stanjem i blokiranim iznosom, dronovi sa stanjem, narudžbom i FreeAtSlot, i redovi u `slots` za tekući i buduće slotove | 200 |
@@ -195,7 +195,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 - **Korisnik** se uvijek uzima iz kolačića, nikad iz tijela zahtjeva. Tuđa narudžba daje 404, kao i nepostojeća.
 - **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1). Rutu poziva samo skripta, pa nema posebnog koda greške: svako neispravno ili nedostajuće polje, i tijelo koje nije JSON, daje 400 `invalid_destination`. Zahtjev sa istim closureId se poslije 503 smije ponoviti (odluka uz 6.6, 22.12.2026.).
 - **Sesija** je kolačić `dd_user` sa userId-jem (`HttpOnly`, `SameSite=Lax`), bez potpisa, jer specifikacija ne traži lozinku. Ruta bez kolačića ili sa nepoznatim korisnikom vraća 401 `unauthorized`, a POST `/api/session` sa korisnikom van user0–user10, ili bez ispravnog tijela, 400 `invalid_user` (odluka uz 4.5, 21.12.2026.).
-- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `invalid_interval`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
+- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `invalid_interval`, `invalid_message`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
 
 **Narudžba u odgovoru.** GET vraća `OrderView` kao JSON:
 
@@ -293,7 +293,7 @@ Parametri i rezultati se serijalizuju DataContract-om, pa svaki DTO mora biti oz
 | Poslovno odbijanje | `NoFunds`, `NoDrone` | kompenzuje |
 | Nepoznat ishod | timeout, pad replike | ponavlja isti korak |
 
-**Rokovi i ponavljanje.** `OperationTimeout` je 2 s; podrazumijevana vrijednost je prevelika za sistem koji radi u slotovima. Ponavlja samo orkestrator, a outbox petlje ponavljaju svoje poruke. Razmak raste od 200 ms do 2 s, uz slučajni pomak. Client i AssistantService ne ponavljaju, da se pokušaji ne množe kroz slojeve.
+**Rokovi i ponavljanje.** `OperationTimeout` je 2 s; podrazumijevana vrijednost je prevelika za sistem koji radi u slotovima. Ponavlja samo orkestrator, a outbox petlje ponavljaju svoje poruke. Razmak raste od 200 ms do 2 s, uz slučajni pomak. Client i AssistantService ne ponavljaju, da se pokušaji ne množe kroz slojeve. Duži rok ima samo poziv Client → AssistantService: `AssistantDeadlineSeconds` + 5 s, sa posebnom fabrikom u `Proxies`, da AssistantService stigne sam vratiti da nije dostupan (odluka uz 8.5, 23.12.2026.).
 
 **Transakcije.** Drugi servis se nikad ne poziva unutar otvorene transakcije. Čekanje na zaključan red traje najviše 2 s. `TimeoutException` pri zaključavanju obrađuje se kao nepoznat ishod.
 
@@ -628,9 +628,9 @@ Rezultati alata, kao JSON koji ide modelu:
 - Ključ za potvrdu pravi pregledač kada prikaže dugme. Ponovljen klik šalje isti ključ, a dugme je onemogućeno dok odgovor ne stigne.
 - Odgovor 202 prikazuje „Otkazivanje je prihvaćeno". 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
 
-**API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (NoKey, Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400.
+**API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400 `invalid_message`, kao i nepoznata uloga, polje koje nedostaje i tijelo koje nije JSON. Ista granica teksta važi i za svaku poruku iz istorije, pa stranica duži odgovor asistenta skraćuje prije slanja (odluka uz 8.5, 23.12.2026.).
 
-**Razlog nedostupnosti** (odluka uz 8.2, 23.12.2026.): Quota kada je posljednji neuspjeli odgovor 429; Timeout kada istekne rok cijele poruke, ili kada posljednji poziv prekorači 15 s, a ponavljanje više nije moguće; NoKey kada ključ nije postavljen; Error u svim ostalim slučajevima, uključujući potrošenih 5 poziva i `finish_reason: length`.
+**Razlog nedostupnosti** (odluka uz 8.2, 23.12.2026.): Quota kada je posljednji neuspjeli odgovor 429; Timeout kada istekne rok cijele poruke, ili kada posljednji poziv prekorači 15 s, a ponavljanje više nije moguće; Error u svim ostalim slučajevima, uključujući potrošenih 5 poziva i `finish_reason: length`.
 
 ### 8.4 Istorija razgovora
 
@@ -665,7 +665,8 @@ Parametar aplikacije je vidljiv u Service Fabric Explorer-u, što je prihvatljiv
 | DroneTickMs | 200 | DroneService |
 | OutboxTickMs | 200 | AirspaceService |
 | CallTimeoutMs | 2000 | svi |
-| AssistantMaxCalls, AssistantDeadlineSeconds | 5, 30 | AssistantService |
+| AssistantMaxCalls | 5 | AssistantService |
+| AssistantDeadlineSeconds | 30 | AssistantService; Client za rok poziva asistenta (4) |
 | LlmBaseUrl | `https://generativelanguage.googleapis.com/v1beta/openai/` | AssistantService |
 | LlmModel | `gemini-3.5-flash-lite` | AssistantService |
 | TestMode | false | Client, DeliveryOrchestrator, AirspaceService, AssistantService |
@@ -784,7 +785,8 @@ Provjere koje zavise od pravog zaključavanja, replikacije ili pada replike ne m
 - Servise poziva preko `Infrastructure.Proxies`, a kvarove izaziva preko `FabricClient.FaultManager`, na `localhost:19000`.
 - Ne instalira aplikaciju sam. Prije pokretanja: `.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode`, zatim `dotnet test Tests.Integration`.
 - Testovi se izvršavaju jedan po jedan (`parallelizeTestCollections: false` u `xunit.runner.json`), jer dijele isti klaster.
-- Svaki test koristi svoje ključeve, npr. narudžbu i sektor koje niko drugi ne koristi, pa između testova ne treba čista instalacija. Test koji traži čisto stanje to navodi u nazivu i pokreće se posebno. Takav test ima xUnit oznaku `[Trait("Category", "CleanInstall")]`. Obično pokretanje ga preskače, sa `--filter Category!=CleanInstall`, a on se pokreće sam poslije `deploy.ps1 -SlotSeconds 5 -TestMode` i `seed.ps1`, sa `--filter Category=CleanInstall`. „3 puta zaredom" za njega znači svaki put sa novom instalacijom i seed-om (odluka uz 4.7, 21.12.2026.).
+- Svaki test koristi svoje ključeve, npr. narudžbu i sektor koje niko drugi ne koristi, pa između testova ne treba čista instalacija. Test koji traži čisto stanje to navodi u nazivu i pokreće se posebno. Takav test ima xUnit oznaku `[Trait("Category", "CleanInstall")]`. Obično pokretanje ga preskače, sa `--filter "Category!=CleanInstall&Category!=FakeLlm"`, a on se pokreće sam poslije `deploy.ps1 -SlotSeconds 5 -TestMode` i `seed.ps1`, sa `--filter Category=CleanInstall`. „3 puta zaredom" za njega znači svaki put sa novom instalacijom i seed-om (odluka uz 4.7, 21.12.2026.).
+- Testovi asistenta sa lažnim LLM serverom imaju oznaku `[Trait("Category", "FakeLlm")]` i pokreću se posebno, poslije `deploy.ps1 -SlotSeconds 5 -TestMode -LlmBaseUrl http://localhost:5099/`, sa `--filter Category=FakeLlm`. Prije prve poruke provjeravaju tu adresu u parametrima aplikacije, da ne bi trošili pravu kvotu (zadatak 8.5).
 - Poslije pada replike test ponavlja poziv dok particija ne postane dostupna, najviše 30 s.
 
 Ovdje spadaju provjere iz cjelina 1, 3 i 6 koje traže klaster: proba pada (1.8), računi, narudžbe, dodjele, rezervacije, zatvaranja i trke (3.1–3.10) i failover (6.1 i 6.7).

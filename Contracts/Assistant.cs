@@ -22,9 +22,6 @@ public enum ChatRole
 /// <summary>Zašto asistent nije dostupan; vraća se u testnom režimu (tech.md 8.3).</summary>
 public enum UnavailableReason
 {
-    /// <summary>API ključ nije postavljen.</summary>
-    NoKey,
-
     /// <summary>Kvota besplatnog plana je potrošena.</summary>
     Quota,
 
@@ -46,6 +43,12 @@ public sealed record ChatMessage
 [DataContract]
 public sealed record AskRequest
 {
+    /// <summary>Najviše znakova u jednoj poruci, i novoj i iz istorije (tech.md 8.3).</summary>
+    public const int MaxTextLength = 2000;
+
+    /// <summary>Najviše poruka u istoriji (tech.md 8.4).</summary>
+    public const int MaxHistory = 10;
+
     /// <summary>Iz sesije, nikad od modela.</summary>
     [DataMember] public required string UserId { get; init; }
 

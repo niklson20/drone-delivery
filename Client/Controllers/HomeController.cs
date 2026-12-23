@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Stranica <c>/</c> (tech.md 3): forma sa izborom korisnika i odredištem, i lista narudžbi izabranog korisnika.
-/// Forma šalje zahtjeve JavaScript-om na rute iz <see cref="SessionController"/> i <see cref="OrdersController"/>.
+/// Stranica <c>/</c> (tech.md 3): forma sa izborom korisnika i odredištem, lista narudžbi izabranog korisnika i chat.
+/// Forma šalje zahtjeve JavaScript-om na rute iz <see cref="SessionController"/>,
+/// <see cref="OrdersController"/> i <see cref="AssistantController"/>.
 /// </summary>
 public sealed class HomeController : Controller
 {

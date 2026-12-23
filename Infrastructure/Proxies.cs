@@ -10,7 +10,8 @@ namespace Infrastructure;
 
 /// <summary>
 /// Jedino mjesto na kojem se prave proksi za pozive između servisa (tech.md 4). Svi proksi dijele
-/// jednu fabriku, pa za svaki poziv važi <c>OperationTimeout</c> iz <c>CallTimeoutMs</c>.
+/// jednu fabriku, pa za svaki poziv važi <c>OperationTimeout</c> iz <c>CallTimeoutMs</c>. Izuzetak je
+/// AssistantService, čiji odgovor smije trajati do <c>AssistantDeadlineSeconds</c>.
 /// Ključ particije računa pozivalac preko <c>Domain.PartitionKeyHelper</c>, a ime zone preko <c>Domain.Zones</c>.
 /// Za upite nad svim particijama daje i LowKey svih Int64 particija servisa.
 /// </summary>
@@ -21,7 +22,18 @@ public sealed class Proxies
     public static readonly Uri DroneServiceUri = new("fabric:/DroneDelivery/DroneService");
     public static readonly Uri AirspaceServiceUri = new("fabric:/DroneDelivery/AirspaceService");
 
+    public static readonly Uri AssistantServiceUri = new("fabric:/DroneDelivery/AssistantService");
+
+    /// <summary>
+    /// Rezerva preko roka asistenta: AssistantService stigne sam vratiti da nije dostupan, prije nego što
+    /// istekne poziv (tech.md 4).
+    /// </summary>
+    private static readonly TimeSpan AssistantTimeoutReserve = TimeSpan.FromSeconds(5);
+
     private readonly ServiceProxyFactory _factory;
+
+    // Posebna fabrika zbog dužeg roka. Pravi se pri prvom pozivu, jer je koristi samo Client.
+    private readonly Lazy<ServiceProxyFactory>? _assistantFactory;
 
     // FabricClient je skup za pravljenje, pa se pravi jednom, tek kada zatreba lista particija (Vježba 1).
     private readonly Lazy<FabricClient> _fabricClient;
@@ -32,6 +44,8 @@ public sealed class Proxies
     public Proxies(AppSettings settings)
         : this(TimeSpan.FromMilliseconds(settings.CallTimeoutMs))
     {
+        _assistantFactory = new Lazy<ServiceProxyFactory>(() =>
+            CreateFactory(TimeSpan.FromSeconds(settings.AssistantDeadlineSeconds) + AssistantTimeoutReserve));
     }
 
     /// <summary>
@@ -45,9 +59,7 @@ public sealed class Proxies
             throw new ArgumentOutOfRangeException(nameof(operationTimeout), "Rok poziva mora biti pozitivan.");
 
         OperationTimeout = operationTimeout;
-        _factory = new ServiceProxyFactory(handler => new FabricTransportServiceRemotingClientFactory(
-            new FabricTransportRemotingSettings { OperationTimeout = operationTimeout },
-            handler));
+        _factory = CreateFactory(operationTimeout);
         _fabricClient = new Lazy<FabricClient>(() =>
             clusterEndpoint is null ? new FabricClient() : new FabricClient(clusterEndpoint));
     }
@@ -92,4 +104,14 @@ public sealed class Proxies
         ArgumentException.ThrowIfNullOrWhiteSpace(partitionName);
         return _factory.CreateServiceProxy<T>(DroneServiceUri, new ServicePartitionKey(partitionName));
     }
+
+    /// <summary>AssistantService, bez particije; rok poziva je <c>AssistantDeadlineSeconds</c> + 5 s.</summary>
+    public T Assistant<T>() where T : IService =>
+        (_assistantFactory ?? throw new InvalidOperationException("Poziv asistenta traži konfiguraciju servisa."))
+        .Value.CreateServiceProxy<T>(AssistantServiceUri);
+
+    private static ServiceProxyFactory CreateFactory(TimeSpan operationTimeout) =>
+        new(handler => new FabricTransportServiceRemotingClientFactory(
+            new FabricTransportRemotingSettings { OperationTimeout = operationTimeout },
+            handler));
 }

@@ -51,8 +51,6 @@ public sealed class AppSettings
     /// <summary>Ključ za LLM; jedina vrijednost koja smije biti prazna. Nikad se ne upisuje u log.</summary>
     public string LlmApiKey { get; }
 
-    public bool HasLlmApiKey => LlmApiKey.Length > 0;
-
     /// <summary>
     /// Čita sekciju App i upisuje u log pročitane vrijednosti, bez ključa. Neispravna konfiguracija
     /// se upisuje u log i baca izuzetak, pa servis ne počinje sa radom.

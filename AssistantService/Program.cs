@@ -1,4 +1,5 @@
 using System.Fabric;
+using Domain;
 using Infrastructure;
 using Microsoft.Extensions.Logging;
 using Microsoft.ServiceFabric.Services.Runtime;
@@ -13,12 +14,13 @@ internal static class Program
         var logger = loggerFactory.CreateLogger("AssistantService");
 
         // Neispravna konfiguracija baca izuzetak, pa se servis ne registruje (tech.md 2.1).
-        // Servisi dobijaju podešavanja u konstruktoru kada ih budu koristili.
-        AppSettings.Load(FabricRuntime.GetActivationContext(), logger);
+        var settings = AppSettings.Load(FabricRuntime.GetActivationContext(), logger);
+        var clock = new SystemSlotClock(settings.SlotSeconds, settings.TakeoffWindowPercent);
+        var proxies = new Proxies(settings);
 
         // Ime tipa mora odgovarati ServiceTypeName iz PackageRoot/ServiceManifest.xml.
         ServiceRuntime.RegisterServiceAsync("AssistantServiceType",
-            context => new AssistantService(context)).GetAwaiter().GetResult();
+            context => new AssistantService(context, settings, clock, proxies, logger)).GetAwaiter().GetResult();
 
         Thread.Sleep(Timeout.Infinite);
     }

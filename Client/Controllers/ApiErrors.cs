@@ -1,8 +1,9 @@
+using Contracts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Client.Controllers;
 
-/// <summary>Odgovori sa greškom za rute sesije i narudžbi (tech.md 3); tijelo je uvijek <see cref="ApiError"/>.</summary>
+/// <summary>Odgovori sa greškom za rute sesije, narudžbi i asistenta (tech.md 3); tijelo je uvijek <see cref="ApiError"/>.</summary>
 internal static class ApiErrors
 {
     public static ObjectResult Unauthorized() =>
@@ -22,6 +23,11 @@ internal static class ApiErrors
     public static ObjectResult InvalidTestHeader() =>
         new(new ApiError("invalid_test_header",
                 "X-Fail-Step mora biti od 1 do 4, X-Reserve-Delay-Ms od 0 do 10000, a X-Departure-Delay-Slots od 0 do 10."))
+            { StatusCode = StatusCodes.Status400BadRequest };
+
+    public static ObjectResult InvalidMessage() =>
+        new(new ApiError("invalid_message",
+                $"Poruka mora imati od 1 do {AskRequest.MaxTextLength} znakova, a istorija najviše {AskRequest.MaxHistory} takvih poruka."))
             { StatusCode = StatusCodes.Status400BadRequest };
 
     public static ObjectResult NotTestMode() =>

@@ -89,6 +89,7 @@
             <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
             <Parameter Name="TakeoffWindowPercent" Value="[TakeoffWindowPercent]" />
             <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
+            <Parameter Name="AssistantDeadlineSeconds" Value="[AssistantDeadlineSeconds]" />
             <Parameter Name="TestMode" Value="[TestMode]" />
           </Section>
         </Settings>
@@ -102,6 +103,7 @@
         <Settings>
           <Section Name="App">
             <Parameter Name="SlotSeconds" Value="[SlotSeconds]" />
+            <Parameter Name="TakeoffWindowPercent" Value="[TakeoffWindowPercent]" />
             <Parameter Name="CallTimeoutMs" Value="[CallTimeoutMs]" />
             <Parameter Name="AssistantMaxCalls" Value="[AssistantMaxCalls]" />
             <Parameter Name="AssistantDeadlineSeconds" Value="[AssistantDeadlineSeconds]" />
