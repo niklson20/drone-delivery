@@ -115,7 +115,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 6.5 | Granica slota | 3.8 | dio | [x] |
 | 6.6 | /api/admin/closures i oluja.ps1 | 6.1–6.5, 5.6 | da | [x] |
 | 6.7 | Pad replike tokom sage | 4.4, 5.2 | da | [x] |
-| 6.8 | failover.ps1 | 5.4, 5.6 | da | [ ] |
+| 6.8 | failover.ps1 | 5.4, 5.6 | da | [x] |
 | 7.1 | Metrike | 4.3 | dio | [ ] |
 | 7.2 | opterecenje.ps1 | 7.1, 5.6 | da | [ ] |
 | 7.3 | Mjerenja i objašnjenje | 7.2, cjelina 6 | da | [ ] |

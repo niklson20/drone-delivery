@@ -77,7 +77,7 @@ Redoslijed i paralelan rad:
   - DroneService oboren tokom WaitingTakeoff
 
   U posljednja tri slučaja saga stiže do konačnog stanja, u `ledger` je najviše jedna stavka Charge, a checker vraća 0 kršenja. Ako failover traje duže od prozora za polijetanje, ishod MissedDeparture je ispravan.
-- [ ] **6.8 failover.ps1.** Uz T = 60 s:
+- [x] **6.8 failover.ps1.** Uz T = 60 s:
   - Čeka početak slota, pa naručuje za (4, 4) kao user7, sa `X-Reserve-Delay-Ms: 3000`.
   - Preko `/api/admin/sagas/{orderId}` čeka da prvi par bude Reserved.
   - Obara primarnu repliku AirspaceService-a za particiju sektora (4, 4), ključem iz `/api/admin/partition-key` (tech.md 11).
