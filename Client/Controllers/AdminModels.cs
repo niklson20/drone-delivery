@@ -55,3 +55,34 @@ public sealed record InvariantsResponse
     /// <summary>Kršenja iz checker-a, bez izmjene; ispisuju se i kada rezultat nije konačan.</summary>
     public required Violation[] Violations { get; init; }
 }
+
+/// <summary>Odgovor GET <c>/api/admin/metrics</c> (tech.md 10): T i polja iz <see cref="MetricsResult"/>.</summary>
+public sealed record MetricsResponse
+{
+    public int SlotSeconds { get; init; }
+
+    /// <summary>Granica intervala koja nije zadata je null.</summary>
+    public DateTime? From { get; init; }
+
+    public DateTime? To { get; init; }
+
+    public int Total { get; init; }
+
+    public int Decided { get; init; }
+
+    public int Delivered { get; init; }
+
+    public int Cancelled { get; init; }
+
+    public int Refunded { get; init; }
+
+    public required IReadOnlyDictionary<StopReason, int> RejectedByReason { get; init; }
+
+    public int Active { get; init; }
+
+    /// <summary>null kada nema odlučenih saga ili je trajanje 0.</summary>
+    public double? ThroughputPerMinute { get; init; }
+
+    /// <summary>null kada nema odlučenih saga.</summary>
+    public double? P95Ms { get; init; }
+}

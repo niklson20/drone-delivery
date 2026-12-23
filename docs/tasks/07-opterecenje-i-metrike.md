@@ -6,7 +6,7 @@
 
 ## Zadaci
 
-- [ ] **7.1 Metrike.** `Domain.Metrics.Compute` i ruta `/api/admin/metrics` po tech.md 10.
+- [x] **7.1 Metrike.** `Domain.Metrics.Compute` i ruta `/api/admin/metrics` po tech.md 10.
   Zavisi od: 4.3.
   Provjera:
   - (`Tests`) nad 20 saga sa poznatim vremenima p95 je jednak ručno izračunatom, metodom najbližeg ranga

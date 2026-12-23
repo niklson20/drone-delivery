@@ -75,4 +75,13 @@ public sealed class SnapshotCollector
             _proxies.Orchestrator<IDeliveryOrchestrator>(key).GetSnapshotAsync(cancellationToken)));
         return snapshots.Sum(s => s.ActiveSagaCount);
     }
+
+    /// <summary>Sage sa svih particija orkestratora, za metrike (tech.md 10).</summary>
+    public async Task<Saga[]> CollectSagasAsync(CancellationToken cancellationToken)
+    {
+        var keys = await _proxies.Int64PartitionKeysAsync(Proxies.OrchestratorUri);
+        var snapshots = await Task.WhenAll(keys.Select(key =>
+            _proxies.Orchestrator<IDeliveryOrchestrator>(key).GetSnapshotAsync(cancellationToken)));
+        return snapshots.SelectMany(s => s.Sagas).ToArray();
+    }
 }

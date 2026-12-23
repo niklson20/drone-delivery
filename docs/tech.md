@@ -85,6 +85,7 @@ Zavisnosti idu samo u jednom smjeru:
 | `StopReason`, `Reasons` | kodovi i tekst razloga iz prd.md 5.5, i konačno stanje koje svaki kod dozvoljava; tekst stanja narudžbe iz prd.md 5.1 (dodaje se u zadatku 3.2, jer ga OrderService upisuje u `OrderView`) |
 | zapisi | svi zapisi iz db.md 4–7 i njihovi enumi |
 | `SystemSnapshot`, `InvariantChecker`, `Violation` | checker iz db.md 11 |
+| `Metrics`, `MetricsResult` | metrike iz saga (10) |
 | enumi ishoda | ishodi svih metoda iz poglavlja 4 (npr. `ReserveOutcome`), jer ih koriste i `SagaDecider` i checker |
 | `Saga/` | `SagaDecider`, `SagaRunner`, `ISagaStore`, `ISagaParticipants`, `ISagaLog` (5.5) |
 | `Flight/` | `FlightDecider` (6.3) |
@@ -182,7 +183,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | POST `/api/admin/closures` | `{ closureId, x, y, slots }`; closureId je GUID, a slots od 1 do 100 | 200 `{ outcome, fromSlot, toSlot, affectedOrders }`, 400, 503 |
 | GET `/api/admin/state` | `{ currentSlot, slotSeconds, testMode, accounts, drones, activeSlots, orderCount, activeSagaCount }`; računi sa stanjem i blokiranim iznosom, dronovi sa stanjem, narudžbom i FreeAtSlot, i redovi u `slots` za tekući i buduće slotove | 200 |
 | GET `/api/admin/invariants` | pokreće checker; `{ final, activeSagasBefore, activeSagasAfter, currentSlot, checkedAt, violations: [{ rule, subject, details }] }` | 200 |
-| GET `/api/admin/metrics?from=&to=` | metrike iz poglavlja 10 | 200 |
+| GET `/api/admin/metrics?from=&to=` | metrike iz poglavlja 10 | 200, 400, 503 |
 | GET `/api/admin/partition-key?sectorId=` | ključ particije AirspaceService-a, za failover skriptu; sectorId koji nedostaje ili nije sektor mreže daje 400 `invalid_destination` | 200 `{ key }`, 400 |
 | GET `/api/admin/sagas/{orderId}` | `SagaView` bez provjere vlasnika, za skripte | 200, 404 |
 | POST `/api/admin/storm-outbox` | `{ paused }`, samo u testnom režimu (9) | 200, 409 van testnog režima |
@@ -194,7 +195,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 - **Korisnik** se uvijek uzima iz kolačića, nikad iz tijela zahtjeva. Tuđa narudžba daje 404, kao i nepostojeća.
 - **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1). Rutu poziva samo skripta, pa nema posebnog koda greške: svako neispravno ili nedostajuće polje, i tijelo koje nije JSON, daje 400 `invalid_destination`. Zahtjev sa istim closureId se poslije 503 smije ponoviti (odluka uz 6.6, 22.12.2026.).
 - **Sesija** je kolačić `dd_user` sa userId-jem (`HttpOnly`, `SameSite=Lax`), bez potpisa, jer specifikacija ne traži lozinku. Ruta bez kolačića ili sa nepoznatim korisnikom vraća 401 `unauthorized`, a POST `/api/session` sa korisnikom van user0–user10, ili bez ispravnog tijela, 400 `invalid_user` (odluka uz 4.5, 21.12.2026.).
-- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
+- **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `invalid_interval`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
 
 **Narudžba u odgovoru.** GET vraća `OrderView` kao JSON:
 
@@ -692,7 +693,11 @@ Testni režim se provjerava na dva mjesta. Client zanemaruje zaglavlja kada je T
 
 **Metrike** se računaju iz `sagas` (`CreatedAt`, `DecidedAt`, konačno stanje), pa preživljavaju failover. Uz svaki rezultat ispisuju se T i vremenski interval.
 
-Računa ih čista funkcija `Domain.Metrics.Compute(sage, from, to)`, nad sagama čiji je CreatedAt u intervalu [from, to). Ruta je GET `/api/admin/metrics?from=&to=`; bez parametara uzimaju se sve sage.
+Računa ih čista funkcija `Domain.Metrics.Compute(sage, from, to)`, nad sagama čiji je CreatedAt u intervalu [from, to). Ruta je GET `/api/admin/metrics?from=&to=`; bez parametara uzimaju se sve sage. Odluke uz 7.1 (23.12.2026.):
+
+- Ako je zadat samo jedan parametar, druga strana intervala je otvorena. Granica koja nije zadata je u odgovoru `null`.
+- Vrijeme je u obliku ISO 8601, sa datumom i vremenom do sekunde, npr. `2026-12-23T14:00:00Z`; bez vremenske zone se tumači kao UTC. Neispravno vrijeme, ili `from` koji nije prije `to`, daje 400 `invalid_interval`.
+- `p95Ms` i `throughputPerMinute` su `null` kada u intervalu nema odlučenih saga. `throughputPerMinute` je `null` i kada je trajanje 0.
 
 | Polje | Značenje |
 | --- | --- |
@@ -700,7 +705,7 @@ Računa ih čista funkcija `Domain.Metrics.Compute(sage, from, to)`, nad sagama 
 | `total` | broj saga u intervalu |
 | `decided` | sage sa DecidedAt: odbijene ili uspješno naplaćene (P8) |
 | `delivered`, `cancelled`, `refunded` | broj po konačnom stanju |
-| `rejectedByReason` | broj odbijenih po StopReason |
+| `rejectedByReason` | broj odbijenih po StopReason; razlog bez odbijenih se ne navodi |
 | `active` | sage koje još nisu Done |
 | `throughputPerMinute` | `decided` podijeljeno trajanjem od najranijeg CreatedAt do najkasnijeg DecidedAt, u minutama |
 | `p95Ms` | 95. percentil od DecidedAt − CreatedAt, metodom najbližeg ranga: vrijednosti se sortiraju, a uzima se element na mjestu ⌈0,95 · n⌉ |

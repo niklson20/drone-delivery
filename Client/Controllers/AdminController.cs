@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Contracts;
 using Domain;
@@ -7,14 +8,17 @@ using Microsoft.AspNetCore.Mvc;
 namespace Client.Controllers;
 
 /// <summary>
-/// Admin rute za skripte (tech.md 3): seed, zatvaranje sektora, stanje sistema, checker, ključ particije, saga i pauza
-/// slanja iz <c>stormOutbox</c>. Nemaju sesiju, jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
+/// Admin rute za skripte (tech.md 3): seed, zatvaranje sektora, stanje sistema, checker, metrike, ključ particije, saga
+/// i pauza slanja iz <c>stormOutbox</c>. Nemaju sesiju, jer ih koriste samo skripte na lokalnom klasteru. Client ne ponavlja pozive (tech.md 4);
 /// izuzetak pri pozivu servisa daje 503 <c>unavailable</c>, a skripta može ponoviti zahtjev.
 /// </summary>
 [ApiController]
 [Route("api/admin")]
 public sealed class AdminController : ControllerBase
 {
+    /// <summary>ISO 8601 sa datumom i vremenom do sekunde; dio sekunde i vremenska zona nisu obavezni.</summary>
+    private const string TimeFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK";
+
     private readonly Proxies _proxies;
     private readonly SnapshotCollector _snapshots;
     private readonly ISlotClock _clock;
@@ -165,6 +169,49 @@ public sealed class AdminController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Metrike iz saga svih particija orkestratora (tech.md 10), za sage kreirane u intervalu [from, to).
+    /// Parametar koji nije zadat znači da ta strana intervala nije ograničena.
+    /// </summary>
+    [HttpGet("metrics")]
+    public async Task<IActionResult> GetMetrics(
+        [FromQuery] string? from, [FromQuery] string? to, CancellationToken cancellationToken)
+    {
+        if (!TryParseTime(from, out var fromUtc) || !TryParseTime(to, out var toUtc) || fromUtc >= toUtc)
+        {
+            return BadRequest(new ApiError("invalid_interval",
+                "from i to moraju biti vremena u obliku ISO 8601, npr. 2026-12-23T14:00:00Z, a from mora biti prije to."));
+        }
+
+        Saga[] sagas;
+        try
+        {
+            sagas = await _snapshots.CollectSagasAsync(cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Čitanje saga za metrike nije uspjelo");
+            return Unavailable();
+        }
+
+        var metrics = Metrics.Compute(sagas, fromUtc, toUtc);
+        return Ok(new MetricsResponse
+        {
+            SlotSeconds = _settings.SlotSeconds,
+            From = metrics.From,
+            To = metrics.To,
+            Total = metrics.Total,
+            Decided = metrics.Decided,
+            Delivered = metrics.Delivered,
+            Cancelled = metrics.Cancelled,
+            Refunded = metrics.Refunded,
+            RejectedByReason = metrics.RejectedByReason,
+            Active = metrics.Active,
+            ThroughputPerMinute = metrics.ThroughputPerMinute,
+            P95Ms = metrics.P95Ms,
+        });
+    }
+
     /// <summary>Ključ particije AirspaceService-a za sektor, za failover skriptu (tech.md 11).</summary>
     [HttpGet("partition-key")]
     public IActionResult PartitionKey([FromQuery] string? sectorId)
@@ -230,6 +277,20 @@ public sealed class AdminController : ControllerBase
 
         _logger.LogInformation("Slanje iz stormOutbox: pauzirano {Paused}", paused);
         return Ok();
+    }
+
+    /// <summary>Vrijeme u UTC-u, ili null kada parametar nije zadat; bez vremenske zone se tumači kao UTC.</summary>
+    private static bool TryParseTime(string? text, out DateTime? utc)
+    {
+        utc = null;
+        if (string.IsNullOrEmpty(text))
+            return true;
+        if (!DateTime.TryParseExact(text, TimeFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+            return false;
+
+        utc = parsed;
+        return true;
     }
 
     /// <summary>Tijelo zahtjeva, ili null kada nedostaje ili nije ispravan JSON.</summary>

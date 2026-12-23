@@ -15,10 +15,12 @@ namespace Tests.Integration;
 /// oluje, kroz Client, pa checker poslije svih. Zato je sve u jednom testu. MissedDeparture se na klasteru ne
 /// može pouzdano izazvati, pa ga provjerava 5.1. Client prima samo user0–user10, pa test koristi user0 (nema
 /// dovoljno sredstava) i user10, i prvo poziva idempotentan seed (db.md 12). Nijedna narudžba nije isporučena,
-/// pa test ne troši račune i može se ponavljati na istoj instalaciji.
+/// pa test ne troši račune i može se ponavljati na istoj instalaciji. Na kraju se nad istim narudžbama provjerava
+/// i ruta <c>/api/admin/metrics</c> (zadatak 7.1).
 /// Prije pokretanja: <c>.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode</c>.
 /// </summary>
 [Trait("Zadatak", "5.2")]
+[Trait("Zadatak", "7.1")]
 public sealed class FinalStatesTests
 {
     private const string PoorUserId = "user0";
@@ -61,6 +63,7 @@ public sealed class FinalStatesTests
         Assert.True(state.GetProperty("testMode").GetBoolean(),
             "Test traži testni režim: .\\skripte\\deploy.ps1 -SlotSeconds 5 -TestMode.");
         await WaitForAllDronesFreeAsync();
+        var startedAt = _clock.UtcNow;
 
         await AssertFinalAsync(poor, await OrderAsync(poor, Destination), OrderStatus.Rejected, StopReason.InsufficientFunds);
 
@@ -74,6 +77,35 @@ public sealed class FinalStatesTests
         await NoSlotAsync(client);
 
         await AssertNoViolationsAsync();
+        await AssertMetricsAsync(client, startedAt);
+    }
+
+    /// <summary>
+    /// Metrike od početka testa: bar po jedna odbijena za InsufficientFunds, NoDrone i NoSlot, po jedna za svaki
+    /// testni otkaz i tri otkazane.
+    /// </summary>
+    private static async Task AssertMetricsAsync(HttpClient client, DateTime from)
+    {
+        var response = await SendAsync(() => client.GetAsync($"/api/admin/metrics?from={from:o}"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var metrics = await JsonOf(response);
+
+        Assert.Equal(Cluster.SlotSeconds, metrics.GetProperty("slotSeconds").GetInt32());
+        Assert.Equal(from, metrics.GetProperty("from").GetDateTime());
+        Assert.Equal(JsonValueKind.Null, metrics.GetProperty("to").ValueKind);
+
+        var rejected = metrics.GetProperty("rejectedByReason");
+        foreach (var reason in new[] { StopReason.InsufficientFunds, StopReason.NoDrone, StopReason.NoSlot })
+        {
+            Assert.True(rejected.TryGetProperty(reason.ToString(), out var count) && count.GetInt32() >= 1,
+                $"Nema odbijene narudžbe sa razlogom {reason}: {metrics}");
+        }
+
+        Assert.True(rejected.GetProperty(nameof(StopReason.TestFailure)).GetInt32() >= Reasons.MaxFailStep, metrics.ToString());
+        Assert.True(metrics.GetProperty("cancelled").GetInt32() >= HolderDestinations.Length, metrics.ToString());
+        Assert.Equal(0, metrics.GetProperty("active").GetInt32());
+        Assert.True(metrics.GetProperty("p95Ms").GetDouble() > 0, metrics.ToString());
+        Assert.True(metrics.GetProperty("throughputPerMinute").GetDouble() > 0, metrics.ToString());
     }
 
     /// <summary>
