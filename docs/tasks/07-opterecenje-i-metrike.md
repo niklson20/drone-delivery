@@ -21,7 +21,7 @@
   - Izlazni kod je 0 samo ako su svih 100 narudžbi konačne i ima 0 kršenja.
 
   Zavisi od: 7.1 i 5.6.
-- [ ] **7.3 Mjerenja i objašnjenje.** Dva mjerenja, svako sa čistom instalacijom bez testnog režima, zatim `seed.ps1` i `opterecenje.ps1`:
+- [x] **7.3 Mjerenja i objašnjenje.** Dva mjerenja, svako sa čistom instalacijom bez testnog režima, zatim `seed.ps1` i `opterecenje.ps1`:
   - uz `-SlotSeconds 60` očekuje se oko 3 isporučene narudžbe
   - uz `-SlotSeconds 5` očekuje se oko 25 isporučenih
 
