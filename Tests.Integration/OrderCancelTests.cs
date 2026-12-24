@@ -62,7 +62,8 @@ public sealed class OrderCancelTests
         var orderId = await StartAsync(userId, Destination, departureDelaySlots: 2);
         await WaitForSagaStateAsync(orderId, SagaState.WaitingTakeoff);
 
-        Assert.Equal(HttpStatusCode.Accepted, (await CancelAsync(client, orderId, NewKey())).StatusCode);
+        var key = NewKey();
+        Assert.Equal(HttpStatusCode.Accepted, (await CancelAsync(client, orderId, key)).StatusCode);
 
         var order = await WaitForFinalOrderAsync(userId, orderId);
         Assert.Equal(OrderStatus.Cancelled, order.Status);
@@ -82,6 +83,14 @@ public sealed class OrderCancelTests
         var droneId = Assert.Single(snapshot.Assignments, a => a.OrderId == orderId).DroneId;
         Assert.Equal(DroneStatus.Free, Assert.Single(snapshot.Drones, d => d.DroneId == droneId).Status);
         Assert.DoesNotContain(snapshot.Slots, cell => cell.OrderId == orderId);
+
+        // Ponovljena potvrda poslije završene sage: isti ishod kao prva, a narudžba i račun ostaju isti.
+        await Cluster.WaitUntilAsync(async () => (await SagaAsync(orderId))?.State == SagaState.Done,
+            "saga je završena", FinalTimeout);
+        Assert.Equal(HttpStatusCode.Accepted, (await CancelAsync(client, orderId, key)).StatusCode);
+        var repeated = await SnapshotAsync();
+        Assert.Equal(stored, Assert.Single(repeated.Orders, o => o.OrderId == orderId));
+        Assert.Equal(after, AccountOf(repeated, userId));
     }
 
     [Fact]

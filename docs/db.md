@@ -360,10 +360,13 @@ RequestCancel vraća, redom provjere:
 | Uslov | Ishod | HTTP |
 | --- | --- | --- |
 | sage nema ili pripada drugom korisniku | NotFound | 404 `not_found` |
-| Done ili Compensating | AlreadyFinished | 409 `already_finished` |
+| Done ili Compensating, a StopReason je UserCancelled | Accepted, bez novog signala i bez izmjene | 202 |
+| Done ili Compensating, sa drugim razlogom ili bez njega | AlreadyFinished | 409 `already_finished` |
 | TakingOff, InFlight ili StormReturning | TooLate | 409 `too_late` |
 | signal `cancel` već postoji | Accepted, bez novog upisa | 202 |
 | inače | Accepted, upisan signal | 202 |
+
+Ponovljena potvrda otkazivanja koje je uspjelo zato vraća isti ishod kao prva, i kada je saga već završena. Idempotency-Key se pri tome ne poredi, jer se signal koji ga čuva briše kada saga završi (odluka, 24.12.2026.).
 
 Signal ne mijenja razlog sage koja se već zaustavlja iz drugog razloga, npr. zbog oluje. Ako petlja u istom čitanju nađe i otkazivanje i oluju za par koji saga drži, ili više takvih oluja, razlog i StormClosureId određuje signal sa najranijim At. Uz isti At prednost ima otkazivanje (odluka uz 6.2, 22.12.2026.).
 

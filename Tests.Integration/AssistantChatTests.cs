@@ -80,10 +80,8 @@ public sealed class AssistantChatTests
         var cancelled = await UserStateAsync(userId);
         Assert.Equal(initial.Account, cancelled.Account);
 
-        // Ponovljen klik sa istim ključem: narudžba je već završena i ništa se ne mijenja.
-        var repeated = await CancelAsync(client, orderId, key);
-        Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
-        Assert.Equal("already_finished", (await JsonOf(repeated)).GetProperty("error").GetString());
+        // Ponovljen klik sa istim ključem: isti ishod kao prvi, i ništa se ne mijenja (db.md 7).
+        Assert.Equal(HttpStatusCode.Accepted, (await CancelAsync(client, orderId, key)).StatusCode);
         Assert.Equal(cancelled, await UserStateAsync(userId));
     }
 

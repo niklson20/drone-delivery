@@ -627,6 +627,7 @@ Rezultati alata, kao JSON koji ide modelu:
 
 - Ključ za potvrdu pravi pregledač kada prikaže dugme. Ponovljen klik šalje isti ključ, a dugme je onemogućeno dok odgovor ne stigne.
 - Odgovor 202 prikazuje „Otkazivanje je prihvaćeno". 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
+- Ponovljena potvrda poslije uspješnog otkazivanja takođe daje 202, i dok kompenzacija traje i kada je saga završena. 409 `already_finished` ostaje za narudžbu koja je završena ili se zaustavlja iz drugog razloga (db.md 7; odluka, 24.12.2026.).
 
 **API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400 `invalid_message`, kao i nepoznata uloga, polje koje nedostaje i tijelo koje nije JSON. Ista granica teksta važi i za svaku poruku iz istorije, pa stranica duži odgovor asistenta skraćuje prije slanja (odluka uz 8.5, 23.12.2026.).
 

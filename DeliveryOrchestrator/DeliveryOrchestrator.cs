@@ -139,6 +139,12 @@ internal sealed class DeliveryOrchestrator : StatefulService, IDeliveryOrchestra
         {
             outcome = RequestCancelOutcome.NotFound;
         }
+        else if (saga is { State: SagaState.Done or SagaState.Compensating, StopReason: StopReason.UserCancelled })
+        {
+            // Otkazivanje je već uspjelo, pa ponovljena potvrda vraća isti ishod kao prva, bez novog signala.
+            // Ključ se ne poredi, jer se signal koji ga čuva briše kada saga završi (db.md 7).
+            outcome = RequestCancelOutcome.Accepted;
+        }
         else if (saga.State is SagaState.Done or SagaState.Compensating)
         {
             outcome = RequestCancelOutcome.AlreadyFinished;

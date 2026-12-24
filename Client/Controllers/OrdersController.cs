@@ -145,8 +145,9 @@ public sealed class OrdersController : ControllerBase
 
     /// <summary>
     /// Potvrda otkazivanja, sa <c>Idempotency-Key</c> (tech.md 3). Orkestrator upisuje signal, a ishodi su iz
-    /// db.md 7: 202 kada je otkazivanje prihvaćeno ili je već bilo prihvaćeno, 404 za tuđu i nepostojeću
-    /// narudžbu, 409 <c>too_late</c> poslije polijetanja i 409 <c>already_finished</c> za završenu narudžbu.
+    /// db.md 7: 202 kada je otkazivanje prihvaćeno ili je korisnik narudžbu već otkazao, 404 za tuđu i
+    /// nepostojeću narudžbu, 409 <c>too_late</c> poslije polijetanja i 409 <c>already_finished</c> za narudžbu
+    /// koja je završena ili se zaustavlja iz drugog razloga.
     /// </summary>
     [HttpPost("{orderId}/cancel")]
     public async Task<IActionResult> Cancel(string orderId, CancellationToken cancellationToken)
