@@ -8,8 +8,8 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 | 2 | [Domain i Contracts](02-domain-i-contracts.md) | — | [x] |
 | 3 | [Servisi učesnici i seed](03-ucesnici-i-seed.md) | O1 (seed) | [x] |
 | 4 | [Saga do isporuke i forma](04-saga-i-forma.md) | O1 | [x] |
-| 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [ ] |
-| 6 | [Failover i oluja](06-failover-i-oluja.md) | O4, O5 | [ ] |
+| 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [x] |
+| 6 | [Failover i oluja](06-failover-i-oluja.md) | O4, O5 | [x] |
 | 7 | [Opterećenje i metrike](07-opterecenje-i-metrike.md) | O7 | [x] |
 | 8 | [AI asistent i eval](08-asistent-i-eval.md) | O8, O9 | [x] |
 
