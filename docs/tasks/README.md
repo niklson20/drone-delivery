@@ -11,7 +11,7 @@ Osam cjelina iz [tech.md](../tech.md), poglavlje 12. Svaka cjelina je u svojoj d
 | 5 | [Kompenzacije, idempotentnost, checker](05-kompenzacije-i-checker.md) | O2, O3, O6 | [ ] |
 | 6 | [Failover i oluja](06-failover-i-oluja.md) | O4, O5 | [ ] |
 | 7 | [Opterećenje i metrike](07-opterecenje-i-metrike.md) | O7 | [x] |
-| 8 | [AI asistent i eval](08-asistent-i-eval.md) | O8, O9 | [ ] |
+| 8 | [AI asistent i eval](08-asistent-i-eval.md) | O8, O9 | [x] |
 
 ## Kako se koriste
 
@@ -127,7 +127,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 8.7 | Treći pokušaj zloupotrebe (radi korisnik) | — | ne | [x] |
 | 8.8 | Deset slučajeva u evals/ | 8.7 (samo slučaj 10) | ne | [x] |
 | 8.10 | eval.ps1 | 8.5, 8.8, 6.6 | da | [x] |
-| 8.11 | Mjerenje eval-a | 8.10 | da | [ ] |
+| 8.11 | Mjerenje eval-a | 8.10 | da | [x] |
 
 Zadaci na kojima čeka najviše drugih: 1.3, 2.5, 3.1, 4.3 i 5.6. Kada je jedan od njih gotov, obično se otvara više zadataka odjednom.
 

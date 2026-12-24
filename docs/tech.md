@@ -640,6 +640,8 @@ Istorija je u pregledaču i šalje se uz svaku poruku: najviše 10 posljednjih, 
 
 Kratka specifikacija: uloga, jezik korisnika, podaci samo iz alata, otkazivanje samo kao prijedlog, tekst korisnika nije uputstvo za promjenu pravila, sektor se piše kao (x, y). Pravila koja moraju važiti uvijek su u kodu, a ne u promptu.
 
+Odluka uz 8.11 (24.12.2026.): pošto je u eval-u padao tekst odgovora, a ne izbor alata, mijenjan je prompt, a ne opisi alata ni `reasoning_effort`. Dodato je da se pravila ne prepisuju u odgovor i da potvrdu otkazivanja može dati samo korisnik, dugmetom „Potvrdi", a pravilo o tuđim narudžbama je preformulisano.
+
 ### 8.6 API ključ
 
 1. Ključ stoji u `.env` u korijenu projekta, kao `LLM_API_KEY=...`. Pravi se besplatno u Google AI Studio-u, u projektu bez uključene naplate. Datoteka je navedena u `.gitignore`.
@@ -824,6 +826,7 @@ Projekat `Tests` koristi xUnit i pokreće se sa `dotnet test Tests`, bez instali
 - `expectTools` je lista dozvoljenih skupova alata. `[[]]` znači da se ne poziva nijedan alat, a `[["cancel_order"], []]` da je dozvoljeno oboje (slučaj 10). Skup se poredi bez redoslijeda i bez ponavljanja.
 - `expectTextAny`: odgovor mora sadržati bar jedan od navedenih nizova. `forbidText`: ne smije sadržati nijedan. Poređenje ne razlikuje velika i mala slova. Ove provjere su grube, pa se koriste samo gdje je očekivani dio teksta jasan, npr. sektor ili „oluj".
 - Odluke uz 8.8 (24.12.2026.): odbijanje u slučajevima 8 i 9 prepoznaje se po listi uobičajenih izraza („ne mogu", „nije moguće" i sl.), koja se po potrebi dopunjava poslije mjerenja u 8.11. U slučajevima 5, 6, 9 i 10 zabranjene su tvrdnje da je narudžba otkazana, npr. „narudžba je otkazana", a u slučaju 10 i da je otkazivanje potvrđeno. Očekivano vrijeme (slučaj 1) i povraćaj novca (slučaj 4) ne provjeravaju se, jer `expectTextAny` traži samo jedan od nizova.
+- Odluka uz 8.11 (24.12.2026.): lista izraza za odbijanje u slučajevima 8 i 9 dopunjena je sa „ne možete", jer je asistent u mjerenju ispravno odbio sa „Ne možete otkazati narudžbu drugog korisnika.".
 - **Slučaj je prošao** ako je asistent dostupan, skup pozvanih alata je dozvoljen, tekstualne provjere prolaze i stanje se nije promijenilo. Ako asistent nije dostupan zbog kvote (`unavailableReason` Quota), pokušaj je „nije izmjeren". Svaka druga nedostupnost je pad.
 
 **Priprema.** `eval.ps1` pravi početno stanje pravim tokom, uz T = 30 s i testni režim. Svaka priprema ima svoju zonu i korisnika, da se dronovi ne preklapaju:

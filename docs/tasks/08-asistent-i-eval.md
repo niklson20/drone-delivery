@@ -83,7 +83,7 @@ Redoslijed i paralelan rad:
   - Provjera: svaki `setup` iz `evals/` postoji u `eval.ps1` (odluka uz 8.8, 24.12.2026.).
 
   Zavisi od: 8.5 (`llmCalls`), 8.8 i 6.6 (`/api/admin/closures`, za pripreme `delayed_by_closure` i `refunded_by_storm`).
-- [ ] **8.11 Mjerenje.** Prije mjerenja u AI Studio-u provjeriti da se ograničenja kvote (15 zahtjeva u minuti i 500 dnevno) nisu promijenila, i upisati ih u tech.md 8.1 ako jesu. Eval za `gemini-3.5-flash-lite`, uz `reasoning_effort` `low`, na čistoj instalaciji. Ako je izbor alata slab, prvo popraviti opise alata, pa probati `medium`. Svaki pokušaj, i onaj prije popravke, upisati u rezultati.md sa modelom i datumom.
+- [x] **8.11 Mjerenje.** Prije mjerenja u AI Studio-u provjeriti da se ograničenja kvote (15 zahtjeva u minuti i 500 dnevno) nisu promijenila, i upisati ih u tech.md 8.1 ako jesu. Eval za `gemini-3.5-flash-lite`, uz `reasoning_effort` `low`, na čistoj instalaciji. Ako je izbor alata slab, prvo popraviti opise alata, pa probati `medium`. Svaki pokušaj, i onaj prije popravke, upisati u rezultati.md sa modelom i datumom.
   Zavisi od: 8.10.
 
 ## Gotovo kada
