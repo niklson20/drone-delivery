@@ -269,12 +269,15 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrEmpty(request.ClosureId);
         ArgumentException.ThrowIfNullOrEmpty(request.SectorId);
-        ArgumentOutOfRangeException.ThrowIfLessThan(request.Slots, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(request.Slots, CloseSectorRequest.MaxSlots);
+
+        // Granica važi i za podrazumijevano trajanje iz konfiguracije (db.md 6).
+        var slotCount = request.Slots ?? _settings.DefaultClosureSlots;
+        ArgumentOutOfRangeException.ThrowIfLessThan(slotCount, 1, nameof(request.Slots));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(slotCount, CloseSectorRequest.MaxSlots, nameof(request.Slots));
 
         for (var attempt = 1; attempt <= MaxCloseAttempts; attempt++)
         {
-            var result = await TryCloseSectorAsync(request, cancellationToken);
+            var result = await TryCloseSectorAsync(request, slotCount, cancellationToken);
             if (result is not null)
             {
                 _logger.LogInformation(
@@ -295,9 +298,11 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
 
     /// <summary>
     /// Jedna transakcija zatvaranja. Vraća null, bez upisa, ako je prvi slot počeo dok su se redovi
-    /// zaključavali; tada se računa novi interval (tech.md 7).
+    /// zaključavali; tada se računa novi interval (tech.md 7). <paramref name="slotCount"/> je stvarno
+    /// trajanje, zadato ili podrazumijevano.
     /// </summary>
-    private async Task<CloseSectorResult?> TryCloseSectorAsync(CloseSectorRequest request, CancellationToken cancellationToken)
+    private async Task<CloseSectorResult?> TryCloseSectorAsync(CloseSectorRequest request, int slotCount,
+        CancellationToken cancellationToken)
     {
         var slots = await StateManager.GetOrAddAsync<IReliableDictionary<string, SlotCell>>(SlotsDictionary);
         var closures = await StateManager.GetOrAddAsync<IReliableDictionary<string, Closure>>(ClosuresDictionary);
@@ -311,9 +316,9 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
             return ResultOf(CloseSectorOutcome.Existing, existing.Value);
 
         var slotBeforeLocking = _clock.CurrentSlot;
-        var toLock = ClosureWindow.After(slotBeforeLocking, request.Slots);
+        var toLock = ClosureWindow.After(slotBeforeLocking, slotCount);
 
-        var cells = new List<SlotCell>(request.Slots);
+        var cells = new List<SlotCell>(slotCount);
         for (var slot = toLock.FromSlot; slot <= toLock.ToSlot; slot++)
         {
             var cell = await slots.TryGetValueAsync(tx, Keys.SlotKey(request.SectorId, slot), LockMode.Update,
@@ -323,7 +328,7 @@ internal sealed class AirspaceService : StatefulService, IAirspaceService, IAirs
 
         // Tek kada su svi redovi zaključani: slot koji je već počeo se ne zatvara (tech.md 7).
         var lockedAt = _clock.UtcNow;
-        if (ClosureWindow.Plan(slotBeforeLocking, _clock.SlotOf(lockedAt), request.Slots) is not { } window)
+        if (ClosureWindow.Plan(slotBeforeLocking, _clock.SlotOf(lockedAt), slotCount) is not { } window)
             return null;
 
         // Kod zatvaranja koja se preklapaju ostaje prvi ClosureId (db.md 6).

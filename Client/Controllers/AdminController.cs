@@ -64,25 +64,26 @@ public sealed class AdminController : ControllerBase
 
     /// <summary>
     /// Zatvaranje sektora od sljedećeg slota (tech.md 3 i 7). Client samo prosljeđuje zahtjev particiji sektora,
-    /// a odgovor je interval slotova. Isti closureId ponovo daje isti interval, pa se zahtjev poslije 503 smije ponoviti.
+    /// a odgovor je interval slotova. Zahtjev bez <c>slots</c> prosljeđuje se sa null, pa trajanje određuje AirspaceService.
+    /// Isti closureId ponovo daje isti interval, pa se zahtjev poslije 503 smije ponoviti.
     /// </summary>
     [HttpPost("closures")]
     public async Task<IActionResult> Closures(CancellationToken cancellationToken)
     {
         var body = await ReadBodyAsync<ClosureRequest>(cancellationToken);
-        if (body is not { X: { } x, Y: { } y, Slots: >= 1 and <= CloseSectorRequest.MaxSlots and var slots }
+        if (body is not { X: { } x, Y: { } y, Slots: null or (>= 1 and <= CloseSectorRequest.MaxSlots) }
             || !Guid.TryParse(body.ClosureId, out var closure)
             || !new Sector(x, y).IsInGrid)
         {
             return BadRequest(new ApiError("invalid_destination",
-                $"Zatvaranje traži closureId kao GUID, x i y od 0 do 9 i slots od 1 do {CloseSectorRequest.MaxSlots}."));
+                $"Zatvaranje traži closureId kao GUID, x i y od 0 do 9, a slots, ako je zadat, od 1 do {CloseSectorRequest.MaxSlots}."));
         }
 
         var request = new CloseSectorRequest
         {
             ClosureId = Keys.ClosureId(closure),
             SectorId = Keys.SectorId(new Sector(x, y)),
-            Slots = slots,
+            Slots = body.Slots,
         };
         CloseSectorResult result;
         try

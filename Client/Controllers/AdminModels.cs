@@ -8,7 +8,10 @@ public sealed record ApiError(string Error, string Message);
 /// <summary>Tijelo POST <c>/api/admin/storm-outbox</c>; tijelo bez ispravnog <c>paused</c> znači false.</summary>
 public sealed record StormOutboxRequest(bool Paused);
 
-/// <summary>Tijelo POST <c>/api/admin/closures</c>; polje koje nedostaje daje 400 <c>invalid_destination</c>.</summary>
+/// <summary>
+/// Tijelo POST <c>/api/admin/closures</c>. <c>slots</c> nije obavezan: bez njega važi podrazumijevano trajanje
+/// AirspaceService-a. Svako drugo polje koje nedostaje daje 400 <c>invalid_destination</c>.
+/// </summary>
 public sealed record ClosureRequest(string? ClosureId, int? X, int? Y, int? Slots);
 
 /// <summary>Odgovor GET <c>/api/admin/partition-key</c>.</summary>

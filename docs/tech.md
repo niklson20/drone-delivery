@@ -180,7 +180,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | POST `/api/orders/{id}/cancel` | potvrda otkazivanja, sa `Idempotency-Key`; ishodi u db.md 7 | 202, 400, 401, 404, 409, 503 |
 | POST `/api/assistant/messages` | `{ text, history }`; oblik u 8.3 | 200 `{ available, text, proposal? }`, 400, 401, 503 |
 | POST `/api/admin/seed` | početno stanje | 200 |
-| POST `/api/admin/closures` | `{ closureId, x, y, slots }`; closureId je GUID, a slots od 1 do 100 | 200 `{ outcome, fromSlot, toSlot, affectedOrders }`, 400, 503 |
+| POST `/api/admin/closures` | `{ closureId, x, y, slots? }`; closureId je GUID, a slots od 1 do 100; bez slots, ili sa null, važi `DefaultClosureSlots` (9) | 200 `{ outcome, fromSlot, toSlot, affectedOrders }`, 400, 503 |
 | GET `/api/admin/state` | `{ currentSlot, slotSeconds, testMode, accounts, drones, activeSlots, orderCount, activeSagaCount }`; računi sa stanjem i blokiranim iznosom, dronovi sa stanjem, narudžbom i FreeAtSlot, i redovi u `slots` za tekući i buduće slotove | 200 |
 | GET `/api/admin/invariants` | pokreće checker; `{ final, activeSagasBefore, activeSagasAfter, currentSlot, checkedAt, violations: [{ rule, subject, details }] }` | 200 |
 | GET `/api/admin/metrics?from=&to=` | metrike iz poglavlja 10 | 200, 400, 503 |
@@ -193,7 +193,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 - **Provjera unosa** je u Client-u, preko `Domain.RoutePlanner` i `Keys`: neispravno odredište, nedostajući ili neispravan Idempotency-Key daju 400, i saga se ne pravi (P2). Tijelo koje nedostaje, nije JSON ili nema cijele brojeve `x` i `y` daje 400 `invalid_destination` (odluka uz 4.5, 21.12.2026.).
 - **Idempotency-Key** pravi Client jednom, kada prikaže formu, i čuva ga u skrivenom polju. Isti ključ sa drugim odredištem daje 409.
 - **Korisnik** se uvijek uzima iz kolačića, nikad iz tijela zahtjeva. Tuđa narudžba daje 404, kao i nepostojeća.
-- **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1). Rutu poziva samo skripta, pa nema posebnog koda greške: svako neispravno ili nedostajuće polje, i tijelo koje nije JSON, daje 400 `invalid_destination`. Zahtjev sa istim closureId se poslije 503 smije ponoviti (odluka uz 6.6, 22.12.2026.).
+- **Zatvaranje sektora** Client samo prosljeđuje metodi `CloseSectorAsync` na pravoj particiji AirspaceService-a. Skripta zato ne mora da računa particioni ključ (T1). Rutu poziva samo skripta, pa nema posebnog koda greške: svako neispravno ili nedostajuće polje, osim slots koji nije obavezan, i tijelo koje nije JSON, daje 400 `invalid_destination`. Zahtjev sa istim closureId se poslije 503 smije ponoviti (odluka uz 6.6, 22.12.2026.). Kada slots nedostaje ili je null, Client prosljeđuje null, a trajanje određuje AirspaceService iz `DefaultClosureSlots`; Client taj parametar ne čita. Zadat slots i dalje mora biti od 1 do 100, inače 400 (odluka uz 6.6, 24.12.2026.).
 - **Sesija** je kolačić `dd_user` sa userId-jem (`HttpOnly`, `SameSite=Lax`), bez potpisa, jer specifikacija ne traži lozinku. Ruta bez kolačića ili sa nepoznatim korisnikom vraća 401 `unauthorized`, a POST `/api/session` sa korisnikom van user0–user10, ili bez ispravnog tijela, 400 `invalid_user` (odluka uz 4.5, 21.12.2026.).
 - **Greške.** Tijelo svake greške je `{ error, message }`: `error` je kod (`unauthorized`, `invalid_user`, `invalid_destination`, `invalid_key`, `invalid_test_header`, `invalid_interval`, `invalid_message`, `key_conflict`, `not_found`, `too_late`, `already_finished`, `not_test_mode`, `unavailable`), a `message` tekst za korisnika. Izuzetak pri pozivu servisa daje 503 `unavailable`. Client ne ponavlja poziv (T6), a korisnik može ponovo poslati isti zahtjev, sa istim ključem.
 
@@ -250,7 +250,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | `IAirspaceService`, `ForSector(sectorId)` | `ReserveAsync(ReserveRequest)`: OrderId, DroneId, Attempt, SectorId, Slot | Reserved, Taken, Closed (closureId), AlreadyReleased, SlotStarted |
 | | `ReleaseAsync(orderId, attempt, sectorId, slot)` | Ok |
 | | `ConfirmEntryAsync(orderId, sectorId, slot)` | Open, Closed (closureId), NotReserved |
-| | `CloseSectorAsync(CloseSectorRequest)`: ClosureId, SectorId, Slots | Closed ili Existing, uz FromSlot, ToSlot i broj pogođenih narudžbi |
+| | `CloseSectorAsync(CloseSectorRequest)`: ClosureId, SectorId, Slots? (null: `DefaultClosureSlots`) | Closed ili Existing, uz FromSlot, ToSlot i broj pogođenih narudžbi |
 | | `SetStormOutboxPausedAsync(paused)` | Ok, NotTestMode |
 | | `GetSnapshotAsync()` | slotovi, tragovi oslobađanja (`ReleaseEntry`: ključ i ReleaseMark, db.md 6), zatvaranja i neposlata obavještenja iz `stormOutbox` |
 | `IAirspaceQueries`, isti servis | `GetClosuresAsync(sectorId)` | zatvaranja sektora, od najnovijeg |
@@ -662,7 +662,7 @@ Parametar aplikacije je vidljiv u Service Fabric Explorer-u, što je prihvatljiv
 | --- | --- | --- |
 | SlotSeconds | 60 | svi |
 | TakeoffWindowPercent | 25 | DeliveryOrchestrator, DroneService, AirspaceService, OrderService, Client i AssistantService (posljednja četiri samo da naprave `SystemSlotClock`; prozor za polijetanje ne koriste; AssistantService ga dobija u zadatku 8.5, odluka uz 8.3, 23.12.2026.) |
-| DefaultClosureSlots | 10 | AirspaceService |
+| DefaultClosureSlots | 10 | AirspaceService; trajanje zatvaranja kada zahtjev nema slots, od 1 do 100 (db.md 6) |
 | SagaTickMs | 200 | DeliveryOrchestrator |
 | DroneTickMs | 200 | DroneService |
 | OutboxTickMs | 200 | AirspaceService |
@@ -746,7 +746,7 @@ Sve skripte su u `skripte/`. Pored osam traženih postoji i `deploy.ps1`.
 | kompenzacije.ps1 | za k = 1–4 naručuje za (4, 3) sa `X-Fail-Step: k` i poredi stanje prije i poslije | 5 s |
 | dupli-klik.ps1 | 100 paralelnih zahtjeva sa istim ključem; broji različite orderId i naplate | 5 s |
 | failover.ps1 | naručuje za (4, 4) sa pauzom od 3 s po paru i obara primarnu repliku | 60 s |
-| oluja.ps1 | scenario iz PRD-a, O5 | 15 s |
+| oluja.ps1 | scenario iz PRD-a, O5; opcioni `-ClosureSlots` (4–100) zadaje trajanje zatvaranja, a bez njega se slots ne šalje, pa važi vrijednost sa servera | 15 s |
 | invarijante.ps1 | čeka da nema aktivnih saga i pokreće checker | bilo koje |
 | opterecenje.ps1 | jedna narudžba svake 3 s, 100 puta, zatim metrike | 5 s i 60 s |
 | eval.ps1 | 10 slučajeva po 3 puta, sa pripremom iz 11.4 | 30 s |

@@ -4,16 +4,29 @@
 
 .DESCRIPTION
     Istovremeno naručuje za (4, 4) kao user4, user5 i user6, pa narudžbe polaze u tri uzastopna slota. Kada je
-    druga u letu, zatvara (4, 4) na 10 slotova. Izlazni kod je 0 samo ako su prve dvije narudžbe vraćene, a
-    treća otkazana, sve tri zbog oluje, sva tri računa su kao prije, svi dronovi su slobodni i checker ne nalazi
-    kršenja. Ako je sektor još zatvoren iz ranijeg pokretanja, skripta prvo čeka da se otvori.
+    druga u letu, zatvara (4, 4) na broj slotova iz -ClosureSlots, a bez tog parametra na podrazumijevano trajanje
+    sa servera (DefaultClosureSlots, 10). Izlazni kod je 0 samo ako su prve dvije narudžbe vraćene, a treća
+    otkazana, sve tri zbog oluje, sva tri računa su kao prije, svi dronovi su slobodni i checker ne nalazi
+    kršenja. Ako je sektor još zatvoren iz ranijeg pokretanja, skripta prvo čeka da se otvori,
+    ali najviše 5 slotova duže od trajanja novog zatvaranja. Poslije dužeg zatvaranja zato treba sačekati da se
+    sektor otvori ili ponovo pokrenuti deploy.ps1 i seed.ps1.
     Prije pokretanja: deploy.ps1 -SlotSeconds 15, pa seed.ps1.
+
+.PARAMETER ClosureSlots
+    Broj slotova zatvaranja, od 4 do 100. Najmanje 4 je potrebno da zatvaranje obuhvati prolazak sve tri narudžbe
+    kroz (4, 4). Kada nije zadat, skripta ne šalje trajanje, pa važi vrijednost sa servera.
 
 .EXAMPLE
     .\skripte\oluja.ps1
+
+.EXAMPLE
+    .\skripte\oluja.ps1 -ClosureSlots 6
 #>
 [CmdletBinding()]
-param()
+param(
+    [ValidateRange(4, 100)]
+    [int] $ClosureSlots
+)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -22,7 +35,6 @@ Add-Type -AssemblyName System.Net.Http
 $userIds = 'user4', 'user5', 'user6'
 $destination = @{ x = 4; y = 4 }
 $routeSectors = '3-2', '4-2', '4-3', '4-4'
-$closureSlots = 10
 $zoneDroneCount = 3
 $finalStatuses = 'Delivered', 'Rejected', 'Cancelled', 'Refunded'
 $callTimeout = [TimeSpan]::FromSeconds(30)
@@ -191,7 +203,10 @@ try {
 
     # 1. Početno stanje: sva 3 drona zone 0 slobodna i nijedan sektor rute zatvoren.
     $slotSeconds = (Get-Summary).SlotSeconds
-    $flowTimeout = [TimeSpan]::FromSeconds(($closureSlots + 5) * $slotSeconds)
+    # Trajanje sa servera se zna tek poslije zatvaranja; do tada se rok računa sa 10 slotova.
+    $slotsGiven = $PSBoundParameters.ContainsKey('ClosureSlots')
+    $durationSlots = if ($slotsGiven) { $ClosureSlots } else { 10 }
+    $flowTimeout = [TimeSpan]::FromSeconds(($durationSlots + 5) * $slotSeconds)
     $read = @{ Before = $null }
     Write-Host "T = $slotSeconds s. Čekam da sva $zoneDroneCount drona zone 0 budu slobodna i da ruta bude otvorena..."
     $ready = Wait-Until -Timeout $flowTimeout -Description 'dronovi zone 0 su slobodni, a ruta otvorena' -Condition {
@@ -218,11 +233,13 @@ try {
         throw "Druga narudžba nije u letu, nego: $(Format-Order $seen.Order)."
     }
 
-    $closure = Invoke-Api -Method Post -Path 'admin/closures' -Body @{
-        closureId = [guid]::NewGuid().ToString(); x = $destination.x; y = $destination.y; slots = $closureSlots
-    }
+    $closureBody = @{ closureId = [guid]::NewGuid().ToString(); x = $destination.x; y = $destination.y }
+    if ($slotsGiven) { $closureBody.slots = $ClosureSlots }
+    $closure = Invoke-Api -Method Post -Path 'admin/closures' -Body $closureBody
+    $durationSlots = $closure.toSlot - $closure.fromSlot + 1
+    $flowTimeout = [TimeSpan]::FromSeconds(($durationSlots + 5) * $slotSeconds)
     Write-Host ("Sektor (4, 4) je zatvoren od slota $($closure.fromSlot) do $($closure.toSlot), " +
-        "pogođenih narudžbi: $($closure.affectedOrders).")
+        "broj slotova: $durationSlots, pogođenih narudžbi: $($closure.affectedOrders).")
 
     # 4. Konačna stanja i povratak dronova. Ako rok istekne, provjere ispod pokazuju šta nije ispunjeno.
     Write-Host 'Čekam konačna stanja i povratak dronova...'

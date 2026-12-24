@@ -19,6 +19,9 @@ public sealed class ClosuresRouteTests
 {
     private const string Route = "/api/admin/closures";
 
+    /// <summary>Podrazumijevana vrijednost parametra DefaultClosureSlots (tech.md 9); <c>deploy.ps1</c> je ne mijenja.</summary>
+    private const int DefaultClosureSlots = 10;
+
     private static readonly Sector ClosedSector = Sector.Parse(Cluster.ClosureSectors[0]);
 
     private readonly Proxies _proxies = new(Cluster.CallTimeout, Cluster.Endpoint);
@@ -54,10 +57,37 @@ public sealed class ClosuresRouteTests
         Assert.Equal(from + slots - 1, repeated.GetProperty("toSlot").GetInt64());
     }
 
+    /// <summary>Bez polja slots, i kada je null, važi podrazumijevano trajanje sa servera (tech.md 3).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosureWithoutSlotsUsesDefaultDuration(bool explicitNull)
+    {
+        using var client = NewClient();
+        var body = new Dictionary<string, object?>
+        {
+            ["closureId"] = Guid.NewGuid().ToString(), ["x"] = ClosedSector.X, ["y"] = ClosedSector.Y,
+        };
+        if (explicitNull)
+            body["slots"] = null;
+
+        var first = await CloseAsync(client, body);
+
+        Assert.Equal(nameof(CloseSectorOutcome.Closed), first.GetProperty("outcome").GetString());
+        var from = first.GetProperty("fromSlot").GetInt64();
+        var to = first.GetProperty("toSlot").GetInt64();
+        Assert.Equal(DefaultClosureSlots, to - from + 1);
+
+        // Ponovljen closureId vraća upisani interval i kada je u zahtjevu drugo trajanje (db.md 6).
+        body["slots"] = 1;
+        var repeated = await CloseAsync(client, body);
+        Assert.Equal(nameof(CloseSectorOutcome.Existing), repeated.GetProperty("outcome").GetString());
+        Assert.Equal((from, to), (repeated.GetProperty("fromSlot").GetInt64(), repeated.GetProperty("toSlot").GetInt64()));
+    }
+
     [Theory]
     [InlineData("""{ "closureId": "$ID", "x": 0, "y": 0, "slots": 0 }""")]
     [InlineData("""{ "closureId": "$ID", "x": 0, "y": 0, "slots": 101 }""")]
-    [InlineData("""{ "closureId": "$ID", "x": 0, "y": 0 }""")]
     [InlineData("""{ "closureId": "$ID", "x": 10, "y": 0, "slots": 1 }""")]
     [InlineData("""{ "closureId": "$ID", "x": 0, "y": -1, "slots": 1 }""")]
     [InlineData("""{ "closureId": "$ID", "y": 0, "slots": 1 }""")]

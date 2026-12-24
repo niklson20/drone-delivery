@@ -83,7 +83,7 @@ Sve skripte su u folderu `skripte/`.
 | `kompenzacije.ps1` | obara redom korake 1–4 i poredi stanje prije i poslije | `-SlotSeconds 5 -TestMode` |
 | `dupli-klik.ps1` | šalje 100 paralelnih zahtjeva sa istim ključem | `-SlotSeconds 5` |
 | `failover.ps1` | obara primarnu repliku usred rezervacije | `-SlotSeconds 60 -TestMode` |
-| `oluja.ps1` | zatvara sektor ka kojem idu tri narudžbe sa uzastopnim polascima | `-SlotSeconds 15` |
+| `oluja.ps1` | zatvara sektor ka kojem idu tri narudžbe sa uzastopnim polascima; `-ClosureSlots` zadaje trajanje zatvaranja | `-SlotSeconds 15` |
 | `opterecenje.ps1` | šalje 100 narudžbi za isto odredište i ispisuje metrike | `-SlotSeconds 5` ili `60` |
 | `eval.ps1` | mjeri asistenta na 10 slučajeva iz `evals/`, po 3 puta | `-SlotSeconds 30 -TestMode` |
 

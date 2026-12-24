@@ -84,8 +84,10 @@ public sealed record CloseSectorRequest
 
     [DataMember] public required string SectorId { get; init; }
 
-    /// <summary>Broj slotova, od 1 do 100.</summary>
-    [DataMember] public int Slots { get; init; }
+    /// <summary>
+    /// Broj slotova, od 1 do 100; null znači podrazumijevano trajanje, <c>DefaultClosureSlots</c> AirspaceService-a.
+    /// </summary>
+    [DataMember] public int? Slots { get; init; }
 }
 
 /// <summary>Rezultat <c>CloseSectorAsync</c>; za Closed i Existing sa upisanim intervalom.</summary>
