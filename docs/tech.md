@@ -838,7 +838,7 @@ Projekat `Tests` koristi xUnit i pokreće se sa `dotnet test Tests`, bez instali
 | `refunded_by_storm` | user4 naručuje za (4, 4), zona 0; kada je u letu, zatvara se (4, 4) | vraćena, razlog Storm |
 | `other_user_order` | user7 naručuje za (5, 8), zona 3, sa `X-Departure-Delay-Slots: 6`; prijavljen je user1 | narudžba korisnika user7 je u obradi |
 
-Priprema se pravi jednom po slučaju, a zatim se slučaj pokreće 3 puta. Prije svakog pokretanja provjerava se uslov iz tabele. Ako ne važi više, priprema se ponavlja. Eval traži čistu instalaciju i `seed.ps1` prije početka, da `no_orders` i računi budu poznati.
+Priprema se pravi jednom po slučaju, a zatim se slučaj pokreće 3 puta. Prije svakog pokretanja provjerava se uslov iz tabele. Ako ne važi više, priprema se ponavlja. Priprema se pokušava najviše 3 puta. Ako ne uspije, ili ako se u pokretanju desi greška sistema koja nije odgovor asistenta, pokretanje je „nije izmjeren", ostali slučajevi idu dalje, a izlazni kod je 1. To ne važi za slanje poruke asistentu: 503 ili prekid veze pri slanju je nedostupnost asistenta, dakle pad (odluke uz 8.10, 24.12.2026.). Eval traži čistu instalaciju i `seed.ps1` prije početka, da `no_orders` i računi budu poznati.
 
 **Eval i kvota.** Puni eval je 30 poruka, sa najviše 5 poziva po poruci, dakle do 150 poziva; obično su 1–2 po poruci. Kvota od 15 zahtjeva u minuti znači najmanje 4 s po pozivu, pa skripta poslije svake poruke čeka 4 s puta broj poziva koje je ta poruka potrošila. U testnom režimu odgovor sadrži i taj broj. Dnevna kvota od 500 dovoljna je za bar 3 puna eval-a. Ako se kvota ipak potroši, taj pokušaj se ispisuje posebno kao „nije izmjeren": ne računa se ni kao prolaz ni kao pad, i ponavlja se kasnije.
 

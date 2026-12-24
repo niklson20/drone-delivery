@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using AssistantService;
 using Domain;
 using Xunit;
@@ -61,6 +62,19 @@ public sealed class EvalCaseTests
             Assert.All(c.Case.ExpectTextAny.Concat(c.Case.ForbidText), text => Assert.False(string.IsNullOrWhiteSpace(text)));
             Assert.False(c.Case.ExpectStateChange);
         });
+    }
+
+    /// <summary>Svaki <c>setup</c> iz <c>evals/</c> ima pripremu u tabeli <c>$setups</c> u <c>eval.ps1</c>.</summary>
+    [Fact]
+    [Trait("Zadatak", "8.10")]
+    public void EverySetupExistsInEvalScript()
+    {
+        var script = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "skripte", "eval.ps1"));
+        var table = Regex.Match(script, @"^\$setups = @\{\r?$(.*?)^\}\r?$", RegexOptions.Multiline | RegexOptions.Singleline);
+        Assert.True(table.Success, "Tabela $setups nije pronađena u eval.ps1.");
+
+        var defined = Regex.Matches(table.Value, @"^    '(\w+)' = @\{", RegexOptions.Multiline).Select(m => m.Groups[1].Value);
+        Assert.Empty(LoadCases().Select(c => c.Case.Setup).Distinct().Except(defined));
     }
 
     private static (string FileName, EvalCase Case)[] LoadCases() =>

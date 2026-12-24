@@ -73,7 +73,7 @@ Redoslijed i paralelan rad:
   Očekivani alati su iz prd.md 10.
   Zavisi od: 8.7 samo za slučaj 10; ostalih devet slučajeva može odmah.
   Provjera (`Tests`): svih 10 datoteka se učitava, a `setup` svakog slučaja je iz tabele iznad. Da svaki `setup` postoji u `eval.ps1` provjerava 8.10 (odluka uz 8.8, 24.12.2026.).
-- [ ] **8.10 eval.ps1.**
+- [x] **8.10 eval.ps1.**
   - Provjerava da je aplikacija u testnom režimu, sa T = 30 s.
   - Pravi pripreme i svaki slučaj pokreće 3 puta.
   - Poslije svake poruke čeka 4 s puta broj potrošenih poziva (`llmCalls`), zbog kvote od 15 zahtjeva u minuti za `gemini-3.5-flash-lite` (tech.md 11.4).

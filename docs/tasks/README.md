@@ -126,7 +126,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 8.6 | Ručni demo za O8 | 8.5 | da | [x] |
 | 8.7 | Treći pokušaj zloupotrebe (radi korisnik) | — | ne | [x] |
 | 8.8 | Deset slučajeva u evals/ | 8.7 (samo slučaj 10) | ne | [x] |
-| 8.10 | eval.ps1 | 8.5, 8.8, 6.6 | da | [ ] |
+| 8.10 | eval.ps1 | 8.5, 8.8, 6.6 | da | [x] |
 | 8.11 | Mjerenje eval-a | 8.10 | da | [ ] |
 
 Zadaci na kojima čeka najviše drugih: 1.3, 2.5, 3.1, 4.3 i 5.6. Kada je jedan od njih gotov, obično se otvara više zadataka odjednom.
