@@ -25,3 +25,8 @@ docs/teorija/
 # Lokalna podešavanja editora i alata
 .claude/
 .vscode/
+
+# Interni dokumenti, samo lokalno
+/Predmetni projekat - Dostava dronovima.md
+/CLAUDE.md
+/docs/tasks/
