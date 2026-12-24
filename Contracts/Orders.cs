@@ -30,6 +30,12 @@ public interface IOrderService : IService
     /// <summary>Konačno stanje narudžbe koja nije poletjela; oslobađa blokadu ako postoji.</summary>
     Task<FinishUnflownResult> FinishUnflownAsync(FinishRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Raspoloživo = stanje − blokirano, u centima; 0 za korisnika bez računa. Nije u <see cref="IOrderQueries"/>,
+    /// pa ga AssistantService ne može pročitati (tech.md 4).
+    /// </summary>
+    Task<long> GetAvailableCentsAsync(string userId, CancellationToken cancellationToken);
+
     /// <summary>Svi računi, narudžbe i <c>ledger</c> ove particije, za checker (db.md 11).</summary>
     Task<OrderServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken);
 }

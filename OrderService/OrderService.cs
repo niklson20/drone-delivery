@@ -578,6 +578,19 @@ internal sealed class OrderService : StatefulService, IOrderService, IOrderQueri
         };
     }
 
+    public async Task<long> GetAvailableCentsAsync(string userId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+
+        var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);
+
+        using var tx = StateManager.CreateTransaction();
+        var account = await accounts.TryGetValueAsync(tx, userId, LockTimeout, cancellationToken);
+
+        // Korisnik bez računa ima raspoloživo 0, kao u CreateAndHold (db.md 4).
+        return account.HasValue ? account.Value.BalanceCents - account.Value.HeldCents : 0;
+    }
+
     public async Task<OrderServiceSnapshot> GetSnapshotAsync(CancellationToken cancellationToken)
     {
         var accounts = await StateManager.GetOrAddAsync<IReliableDictionary<string, Account>>(AccountsDictionary);

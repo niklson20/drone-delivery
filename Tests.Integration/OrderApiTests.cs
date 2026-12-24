@@ -64,6 +64,24 @@ public sealed class OrderApiTests
         Assert.Equal(Owner, (await JsonOf(response)).GetProperty("userId").GetString());
     }
 
+    /// <summary>Raspoloživo korisnika user0 se ne mijenja, jer mu je svaka narudžba odbijena bez blokade.</summary>
+    [Fact]
+    public async Task AccountGivesAvailableAmountOfSignedInUser()
+    {
+        using var anonymous = NewClient();
+        await AssertErrorAsync(HttpStatusCode.Unauthorized, "unauthorized", await anonymous.GetAsync("/api/account"));
+
+        var state = await JsonOf(await anonymous.GetAsync("/api/admin/state"));
+        var expected = state.GetProperty("accounts").EnumerateArray()
+            .Where(account => account.GetProperty("userId").GetString() == Owner)
+            .Sum(account => account.GetProperty("balanceCents").GetInt64() - account.GetProperty("heldCents").GetInt64());
+
+        using var client = await SignedInAsync(Owner);
+        var response = await client.GetAsync("/api/account");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, (await JsonOf(response)).GetProperty("availableCents").GetInt64());
+    }
+
     [Fact]
     public async Task InvalidDestinationIs400WithoutSaga()
     {

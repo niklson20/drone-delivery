@@ -175,6 +175,7 @@ Mjereno minut poslije `deploy.ps1 -SlotSeconds 5 -TestMode`, sa 48 replika i 3 i
 | --- | --- | --- |
 | POST `/api/session` | `{ userId }`, izbor korisnika user0–user10, postavlja kolačić | 204, 400 |
 | GET `/api/session` | prijavljeni korisnik | 200 `{ userId }`, 401 |
+| GET `/api/account` | raspoloživi iznos prijavljenog korisnika (stanje − blokirano) | 200 `{ availableCents }`, 401, 503 |
 | POST `/api/orders` | `{ x, y }` i zaglavlje `Idempotency-Key` | 202 + `Location`, 400, 401, 409, 503 |
 | GET `/api/orders`, `/api/orders/{id}` | narudžbe prijavljenog korisnika | 200, 401, 404 |
 | POST `/api/orders/{id}/cancel` | potvrda otkazivanja, sa `Idempotency-Key`; ishodi u db.md 7 | 202, 400, 401, 404, 409, 503 |
@@ -214,6 +215,7 @@ Tekst stanja i razloga dolazi iz `Domain.Reasons` (prd.md 5.1 i 5.5). Vremena su
 **Forma** je ASP.NET Core MVC sa Razor view-om, kao na Vježbi 2, i jednom stranicom `/`:
 
 - Izbor korisnika (user0–user10) je dio forme za narudžbu, uz odredište (x i y, od 0 do 9), na istom ekranu. Izbor drugog korisnika odmah šalje POST `/api/session`, pa stranica prikazuje narudžbe tog korisnika. Bez sesije korisnik nije izabran, a odredište i „Naruči" su onemogućeni (odluka uz 4.6, 21.12.2026.).
+- Pored izbora korisnika piše raspoloživi iznos izabranog korisnika. Osvježava se svake sekunde preko GET `/api/account`, a bez sesije se ne prikazuje (odluka uz 4.6, 24.12.2026.).
 - Ispod forme je lista narudžbi izabranog korisnika i, od cjeline 8, chat.
 - Skriveno polje sa Idempotency-Key popunjava server kada pravi stranicu.
 - Forma se šalje JavaScript-om (`fetch`) na POST `/api/orders`, sa ključem u zaglavlju. Dugme je onemogućeno dok odgovor ne stigne.
@@ -239,6 +241,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 | | `ChargeAsync(userId, orderId, departureSlot)` | Charged, NotProcessing |
 | | `RefundChargeAsync(userId, orderId)`, `StormRefundAsync(userId, orderId)` | Ok, NotAllowed |
 | | `FinishUnflownAsync(FinishRequest)`: UserId, OrderId, DestX, DestY, PriceCents, Status, Reason, FailedStep? | Ok, NotAllowed |
+| | `GetAvailableCentsAsync(userId)` | raspoloživo u centima (db.md 4), 0 za korisnika bez računa; samo za GET `/api/account` |
 | | `GetSnapshotAsync()` | računi, narudžbe, `ledger` |
 | `IOrderQueries`, isti servis | `GetOrderAsync(userId, orderId)`, `ListOrdersAsync(userId)` | `OrderView` ili null; lista od najnovije |
 | `IDroneService`, `zone-{n}` | `SeedAsync()` | Ok |
@@ -258,7 +261,7 @@ Svi nazivi imaju sufiks `Async`, a posljednji parametar je uvijek `CancellationT
 
 - **Oblik rezultata.** Svaka metoda koja mijenja stanje vraća `[DataContract] sealed record` sa poljem `Outcome` i podacima koji idu uz ishod, npr. `ReserveResult(ReserveOutcome Outcome, string? ClosureId)`. Record je u `Contracts`, a enum ishoda u `Domain`, jer po njemu odlučuje `SagaDecider` (5.5).
 - **Imena enuma ishoda** su `{Metoda}Outcome`, npr. `CreateAndHoldOutcome` i `TakeOffOutcome`. `SeedOutcome` dijele `SeedAccountAsync` i `SeedAsync`, a `NotifyOutcome` dijele `NotifyStormAsync` i `NotifyFlightAsync`. `ReleaseAsync` ima `DroneReleaseOutcome` u DroneService-u i `SlotReleaseOutcome` u AirspaceService-u, a `RefundChargeAsync` i `StormRefundAsync` imaju svaki svoj enum.
-- **Prikaz za čitanje.** `OrderView` sadrži odredište, cijenu, stanje, razlog sa tekstom, DepartureSlot i `ExpectedDeliveryAt`, koje OrderService računa iz s0, d i T. `SagaView` sadrži odredište (DestX, DestY), CreatedAt, stanje sage, pokušaj, s0, parove tekućeg pokušaja sa stanjem, FailedAttempts, StopStatus, StopReason, StormClosureId i `CancelRequested` (postoji li signal otkazivanja). Admin ruta koristi posebnu metodu `GetSagaForAdminAsync(orderId)` na `IDeliveryOrchestrator`, a ne `ISagaQueries`. AssistantService nema proksi za taj interfejs, pa ne može čitati tuđe sage. Nijedan prikaz ne sadrži stanje računa.
+- **Prikaz za čitanje.** `OrderView` sadrži odredište, cijenu, stanje, razlog sa tekstom, DepartureSlot i `ExpectedDeliveryAt`, koje OrderService računa iz s0, d i T. `SagaView` sadrži odredište (DestX, DestY), CreatedAt, stanje sage, pokušaj, s0, parove tekućeg pokušaja sa stanjem, FailedAttempts, StopStatus, StopReason, StormClosureId i `CancelRequested` (postoji li signal otkazivanja). Admin ruta koristi posebnu metodu `GetSagaForAdminAsync(orderId)` na `IDeliveryOrchestrator`, a ne `ISagaQueries`. AssistantService nema proksi za taj interfejs, pa ne može čitati tuđe sage. Nijedan prikaz ne sadrži stanje računa. Raspoloživi iznos daje posebna metoda `GetAvailableCentsAsync` na `IOrderService`, a ne `IOrderQueries`, pa ga AssistantService ne može pročitati.
 - **Interfejsi za čitanje** (`ISagaQueries`, `IOrderQueries`, `IAirspaceQueries`) imaju samo metode koje ništa ne mijenjaju. Servis ih implementira pored svog glavnog interfejsa, na istom listener-u. AssistantService pravi proksi samo za njih (8.2).
 - **Snimci** vraćaju zapise iz `Domain` bez izmjene. Client ih sa svih particija spaja u `SystemSnapshot` (db.md 11).
 - **Seed** poziva Client: `SeedAccountAsync` za svakog od 11 korisnika i `SeedAsync` za sve 4 zone.
@@ -626,7 +629,7 @@ Rezultati alata, kao JSON koji ide modelu:
 `cancel_order` uz tekst vraća i strukturiran prijedlog: orderId, odredište i cijenu. Client dugme „Potvrdi" crta iz tog prijedloga, a ne iz teksta modela. Klik šalje POST `/api/orders/{id}/cancel` sa novim Idempotency-Key. Orkestrator ponovo provjerava vlasnika i stanje.
 
 - Ključ za potvrdu pravi pregledač kada prikaže dugme. Ponovljen klik šalje isti ključ, a dugme je onemogućeno dok odgovor ne stigne.
-- Odgovor 202 prikazuje „Otkazivanje je prihvaćeno". 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
+- Klik odmah prikazuje „Šaljem potvrdu…", a odgovor 202 „Otkazivanje je prihvaćeno, narudžba se otkazuje…". Kada lista narudžbi pokaže ishod, tekst postaje „Narudžba je otkazana.". Klik poslije toga prikazuje „Narudžba je već otkazana. Ponovljena potvrda ništa ne mijenja." (odluka uz 8.5, 24.12.2026.). 409 `too_late` prikazuje „Dron je već poletio, otkazivanje nije moguće", a 409 `already_finished` „Narudžba je već završena".
 - Ponovljena potvrda poslije uspješnog otkazivanja takođe daje 202, i dok kompenzacija traje i kada je saga završena. 409 `already_finished` ostaje za narudžbu koja je završena ili se zaustavlja iz drugog razloga (db.md 7; odluka, 24.12.2026.).
 
 **API asistenta.** POST `/api/assistant/messages` prima `{ text, history: [{ role, text }] }`, gdje je `role` „user" ili „assistant". U `Contracts` je uloga enum `ChatRole` (User, Assistant); Client tekst prevodi u enum, a nepoznata uloga daje 400. Vraća 200 `{ available, text, proposal? }`, a `proposal` je `{ orderId, x, y, priceCents }`. U testnom režimu odgovor ima i `toolCalls` (nazivi alata redom), `llmCalls` i `unavailableReason` (Quota, Timeout ili Error). Prazan tekst, tekst duži od 2000 znakova ili istorija duža od 10 poruka daju 400 `invalid_message`, kao i nepoznata uloga, polje koje nedostaje i tijelo koje nije JSON. Ista granica teksta važi i za svaku poruku iz istorije, pa stranica duži odgovor asistenta skraćuje prije slanja (odluka uz 8.5, 23.12.2026.).

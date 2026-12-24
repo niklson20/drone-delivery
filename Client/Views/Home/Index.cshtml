@@ -64,6 +64,8 @@
         #orderForm input, #orderForm select { font-size: 1rem; color: var(--text); }
         #orderForm input:disabled { color: var(--muted); }
         #user { min-width: 9rem; }
+        .available { width: 7rem; display: grid; gap: .2rem; font-size: .875rem; color: var(--muted); }
+        #available { height: 2.5rem; display: flex; align-items: center; font-size: 1rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
         #x, #y { width: 5rem; }
         #message { flex: 1 1 16rem; min-height: 2.5rem; display: flex; align-items: center; }
 
@@ -107,7 +109,7 @@
         /* Na telefonu je svaka narudžba blok sa nazivima polja umjesto reda tabele. */
         @@media (max-width: 40rem) {
             body { padding: .75rem; }
-            #orderForm label:first-child { flex: 1 0 100%; }
+            #orderForm label:first-child { flex: 1 0 calc(100% - 8rem); }
             #message { flex-basis: 100%; min-height: 1.5rem; }
             thead { display: none; }
             table, tbody, tr, td { display: block; }
@@ -138,6 +140,10 @@
                     }
                 </select>
             </label>
+            @if (signedIn)
+            {
+                <div class="available">Raspoloživo <span id="available">—</span></div>
+            }
             <label>Odredište x <input type="number" id="x" min="0" max="9" step="1" required disabled="@(!signedIn)" /></label>
             <label>Odredište y <input type="number" id="y" min="0" max="9" step="1" required disabled="@(!signedIn)" /></label>
             @* Ključ pravi server kada pravi stranicu; poslije 202 ili 409 forma pravi novi (tech.md 3). *@
@@ -229,6 +235,9 @@
             const ordersEmpty = document.getElementById('ordersEmpty');
             // Narudžbe koje su poslate, a još nisu u listi: čitaju se pojedinačno (tech.md 3).
             const pending = new Set();
+            // Narudžbe koje su u listi viđene kao otkazane, i potvrde koje čekaju ishod: { orderId, show }.
+            const cancelled = new Set();
+            let waitingCancels = [];
 
             orderForm.addEventListener('submit', async event => {
                 event.preventDefault();
@@ -306,6 +315,19 @@
                 ordersEmpty.textContent = 'Nema narudžbi.';
             }
 
+            // 202 znači samo da je otkazivanje prihvaćeno, pa se ishod prikazuje kada ga lista pokaže (tech.md 8.3).
+            function showCancelOutcomes(orders) {
+                for (const order of orders) {
+                    if (order.status === 'Created' || order.status === 'Processing') continue;
+                    const isCancelled = order.status === 'Cancelled';
+                    if (isCancelled) cancelled.add(order.orderId);
+                    for (const waiting of waitingCancels.filter(item => item.orderId === order.orderId)) {
+                        waiting.show(isCancelled ? 'Narudžba je otkazana.' : 'Narudžba nije otkazana, stanje: ' + order.statusText + '.', !isCancelled);
+                    }
+                    waitingCancels = waitingCancels.filter(item => item.orderId !== order.orderId);
+                }
+            }
+
             let refreshing = false;
 
             async function refresh() {
@@ -330,7 +352,9 @@
                         if (single.ok) extra.push(await single.json());
                     }
                     // Lista je od najnovije, pa narudžbe koje još nisu u njoj idu na vrh.
-                    render(extra.reverse().concat(orders));
+                    const all = extra.reverse().concat(orders);
+                    render(all);
+                    showCancelOutcomes(all);
                 } catch {
                     // Lista ostaje kakva je; sljedeće osvježavanje pokušava ponovo.
                 } finally {
@@ -338,8 +362,27 @@
                 }
             }
 
+            const available = document.getElementById('available');
+            let refreshingAvailable = false;
+
+            // Raspoloživo je stanje umanjeno za blokirane iznose, pa se mijenja i dok je narudžba u obradi (tech.md 3).
+            async function refreshAvailable() {
+                if (refreshingAvailable) return;
+                refreshingAvailable = true;
+                try {
+                    const response = await fetch('/api/account');
+                    if (response.ok) available.textContent = formatPrice((await response.json()).availableCents);
+                } catch {
+                    // Iznos ostaje kakav je; sljedeće osvježavanje pokušava ponovo.
+                } finally {
+                    refreshingAvailable = false;
+                }
+            }
+
             refresh();
+            refreshAvailable();
             setInterval(refresh, 1000);
+            setInterval(refreshAvailable, 1000);
 
             const maxTextLength = @Contracts.AskRequest.MaxTextLength;
             const maxHistory = @Contracts.AskRequest.MaxHistory;
@@ -383,12 +426,21 @@
                 button.type = 'button';
                 button.textContent = 'Potvrdi';
                 const outcome = document.createElement('p');
+                outcome.setAttribute('role', 'status');
                 box.append(text, button, outcome);
+
+                function showOutcome(value, isError) {
+                    outcome.className = isError ? 'error' : '';
+                    outcome.textContent = value;
+                    outcome.scrollIntoView({ block: 'nearest' });
+                }
 
                 // Jedan ključ po prikazanom dugmetu, pa ponovljen klik šalje isti.
                 const key = crypto.randomUUID();
                 button.addEventListener('click', async () => {
                     button.disabled = true;
+                    const repeated = cancelled.has(proposal.orderId);
+                    showOutcome('Šaljem potvrdu…', false);
                     try {
                         const response = await fetch('/api/orders/' + encodeURIComponent(proposal.orderId) + '/cancel', {
                             method: 'POST',
@@ -398,12 +450,17 @@
                             location.reload();
                             return;
                         }
-                        outcome.className = response.status === 202 ? '' : 'error';
-                        outcome.textContent = response.status === 202 ? 'Otkazivanje je prihvaćeno.' : await cancelErrorText(response);
+                        if (response.status !== 202) {
+                            showOutcome(await cancelErrorText(response), true);
+                        } else if (repeated) {
+                            showOutcome('Narudžba je već otkazana. Ponovljena potvrda ništa ne mijenja.', false);
+                        } else {
+                            showOutcome('Otkazivanje je prihvaćeno, narudžba se otkazuje…', false);
+                            waitingCancels.push({ orderId: proposal.orderId, show: showOutcome });
+                        }
                         refresh();
                     } catch {
-                        outcome.className = 'error';
-                        outcome.textContent = 'Servis trenutno nije dostupan. Pokušajte ponovo.';
+                        showOutcome('Servis trenutno nije dostupan. Pokušajte ponovo.', true);
                     } finally {
                         button.disabled = false;
                     }

@@ -8,6 +8,9 @@ public sealed record SessionRequest(string? UserId);
 /// <summary>Odgovor GET <c>/api/session</c>.</summary>
 public sealed record SessionResponse(string UserId);
 
+/// <summary>Odgovor GET <c>/api/account</c>: stanje − blokirano, u centima.</summary>
+public sealed record AccountResponse(long AvailableCents);
+
 /// <summary>Tijelo POST <c>/api/orders</c>; polje koje nedostaje daje 400 <c>invalid_destination</c>.</summary>
 public sealed record OrderRequest(int? X, int? Y);
 
