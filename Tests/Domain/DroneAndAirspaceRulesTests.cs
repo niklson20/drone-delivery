@@ -4,35 +4,13 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// Pravila 1, 2 i 4 checker-a (zadatak 2.8b, db.md 11): ispravni snimci iz <see cref="SnapshotBuilder"/>
-/// nemaju kršenja, a svaki namjerno pokvaren snimak prijavljuje upravo svoje pravilo (P7).
+/// Pravila 1, 2 i 4 checker-a (zadatak 2.8b, db.md 11): svaki namjerno pokvaren snimak prijavljuje
+/// upravo svoje pravilo (P7). Da ispravni snimci nemaju kršenja provjerava <see cref="MoneyAndSagaRulesTests"/>.
 /// </summary>
 [Trait("Zadatak", "2.8b")]
 public sealed class DroneAndAirspaceRulesTests
 {
     private static readonly ViolationRule[] RulesOfTask = [ViolationRule.SlotConflict, ViolationRule.DroneState, ViolationRule.ClosedSector];
-
-    public static TheoryData<string> TypicalNames() => new(SnapshotBuilder.Typical().Keys);
-
-    [Fact]
-    public void CheckerFindsAllThreeRules()
-    {
-        var rules = InvariantChecker.Rules.Select(rule => rule.Rule).ToArray();
-
-        Assert.Contains(ViolationRule.SlotConflict, rules);
-        Assert.Contains(ViolationRule.DroneState, rules);
-        Assert.Contains(ViolationRule.ClosedSector, rules);
-        Assert.IsType<SlotConflictRule>(InvariantChecker.Rules.Single(rule => rule.Rule == ViolationRule.SlotConflict));
-        Assert.IsType<DroneStateRule>(InvariantChecker.Rules.Single(rule => rule.Rule == ViolationRule.DroneState));
-        Assert.IsType<ClosedSectorRule>(InvariantChecker.Rules.Single(rule => rule.Rule == ViolationRule.ClosedSector));
-    }
-
-    [Theory]
-    [MemberData(nameof(TypicalNames))]
-    public void TypicalSnapshotHasNoViolations(string name)
-    {
-        Assert.Empty(Violations(SnapshotBuilder.Typical()[name]));
-    }
 
     // Pravilo 1, SlotConflict.
 

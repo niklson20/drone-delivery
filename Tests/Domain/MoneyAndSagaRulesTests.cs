@@ -24,15 +24,9 @@ public sealed class MoneyAndSagaRulesTests
         Assert.Equal(Enum.GetValues<ViolationRule>(), InvariantChecker.Rules.Select(rule => rule.Rule));
     }
 
-    [Theory]
-    [MemberData(nameof(TypicalNames))]
-    public void TypicalSnapshotHasNoViolations(string name)
-    {
-        Assert.Empty(Violations(SnapshotBuilder.Typical()[name]));
-    }
-
     /// <summary>Kada su gotovi 2.8b i 2.8c, ispravni snimci nemaju kršenja nijednog pravila.</summary>
     [Theory]
+    [Trait("Zadatak", "2.8a")]
     [Trait("Zadatak", "2.8b")]
     [MemberData(nameof(TypicalNames))]
     public void TypicalSnapshotHasNoViolationsOfAnyRule(string name)

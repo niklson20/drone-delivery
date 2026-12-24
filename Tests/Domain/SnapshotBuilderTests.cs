@@ -201,13 +201,6 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
-    public void ValidSnapshotsHaveNoViolations()
-    {
-        // Pravila dodaju zadaci 2.8b i 2.8c; ispravan snimak ni tada nema kršenja.
-        Assert.All(SnapshotBuilder.Typical().Values, snapshot => Assert.Empty(InvariantChecker.Check(snapshot).Violations));
-    }
-
-    [Fact]
     public void BuilderRejectsTwoReservationsOfSameSlot()
     {
         var builder = new SnapshotBuilder();

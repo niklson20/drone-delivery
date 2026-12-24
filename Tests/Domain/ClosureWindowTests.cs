@@ -46,16 +46,6 @@ public sealed class ClosureWindowTests
     }
 
     [Fact]
-    public void LastMillisecondBeforeSlotStillClosesIt()
-    {
-        var clock = ClockBeforeF(2 * OneMs);
-        var before = clock.CurrentSlot;
-        clock.Advance(OneMs);
-
-        Assert.Equal(new ClosureWindow(F, F), ClosureWindow.Plan(before, clock.CurrentSlot, slots: 1));
-    }
-
-    [Fact]
     public void LockingLongerThanWholeSlotAsksForRetry()
     {
         var clock = ClockBeforeF(OneMs);

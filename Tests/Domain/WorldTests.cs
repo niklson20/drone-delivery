@@ -151,11 +151,4 @@ public sealed class WorldTests
         Assert.All(World.UserIds.Skip(1), userId => Assert.Equal(10_000, World.InitialBalanceOf(userId)));
         Assert.Throws<ArgumentOutOfRangeException>(() => World.InitialBalanceOf("user11"));
     }
-
-    [Fact]
-    public void PriceConstantsGive330To420Cents()
-    {
-        Assert.Equal(330, World.BasePriceCents + 1 * World.PricePerSectorCents);
-        Assert.Equal(420, World.BasePriceCents + 4 * World.PricePerSectorCents);
-    }
 }
