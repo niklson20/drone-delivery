@@ -1,9 +1,9 @@
 namespace Domain;
 
 /// <summary>
-/// Pravilo 3, Money (db.md 11): iznosi narudžbe odgovaraju <c>ledger</c>-u i tabeli iz prd.md 7, nema
-/// i Refund i StormRefund za istu narudžbu, razlog postoji tačno za stanja koja ga imaju, a stanje
-/// računa odgovara dnevniku i narudžbama korisnika.
+/// Pravilo 3, Money (db.md 11): iznosi narudžbe odgovaraju zbiru iz <c>ledger</c>-a i tabeli iz
+/// prd.md 7, narudžba ima najviše jednu stavku istog tipa i nema i Refund i StormRefund, razlog
+/// postoji tačno za stanja koja ga imaju, a stanje računa odgovara dnevniku i narudžbama korisnika.
 /// </summary>
 /// <remarks>
 /// Kršenja narudžbe imaju orderId u Subject, a kršenja računa userId, jer račun ne pripada jednoj narudžbi.
@@ -38,21 +38,24 @@ public sealed class MoneyRule : IInvariantRule
 
     private static IEnumerable<string> OrderProblems(Order order, IEnumerable<LedgerEntry> entries)
     {
-        var types = entries.Select(entry => entry.Type).ToHashSet();
-        long Has(LedgerType type) => types.Contains(type) ? 1 : 0;
+        var byType = entries.ToLookup(entry => entry.Type);
+        long Sum(LedgerType type) => byType[type].Sum(entry => entry.AmountCents);
 
-        var c = order.PriceCents;
-        var held = c * Has(LedgerType.Hold) - c * Has(LedgerType.Release) - c * Has(LedgerType.Charge);
-        var charged = c * Has(LedgerType.Charge);
-        var refunded = c * (Has(LedgerType.Refund) + Has(LedgerType.StormRefund));
+        var held = Sum(LedgerType.Hold) - Sum(LedgerType.Release) - Sum(LedgerType.Charge);
+        var charged = Sum(LedgerType.Charge);
+        var refunded = Sum(LedgerType.Refund) + Sum(LedgerType.StormRefund);
 
         if (order.HeldCents != held || order.ChargedCents != charged || order.RefundedCents != refunded)
             yield return $"iznosi {Amounts(order)} ne odgovaraju ledger-u, po kojem su {held} / {charged} / {refunded}";
 
-        if (!MatchesStatus(order))
-            yield return $"iznosi {Amounts(order)} ne odgovaraju stanju {order.Status} uz cijenu {c}";
+        // Zbir ne otkriva dvije naplate po pola cijene, pa se broj stavki provjerava posebno.
+        foreach (var group in byType.Where(group => group.Count() > 1))
+            yield return $"stavki tipa {group.Key} je {group.Count()}, a dozvoljena je najviše jedna";
 
-        if (types.Contains(LedgerType.Refund) && types.Contains(LedgerType.StormRefund))
+        if (!MatchesStatus(order))
+            yield return $"iznosi {Amounts(order)} ne odgovaraju stanju {order.Status} uz cijenu {order.PriceCents}";
+
+        if (byType.Contains(LedgerType.Refund) && byType.Contains(LedgerType.StormRefund))
             yield return "postoje i Refund i StormRefund";
 
         if (order.Reason is { } reason && !Reasons.IsAllowed(reason, order.Status))

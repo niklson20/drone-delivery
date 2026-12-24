@@ -61,6 +61,42 @@ public sealed class MoneyAndSagaRulesTests
         AssertReported(snapshot, ViolationRule.Money, orderId, "ne odgovaraju ledger-u");
     }
 
+    [Fact]
+    public void TwoChargesForSameOrderAreReported()
+    {
+        // Sa računa je skinuto 2 · C, a narudžba i dalje ima 0 / C / 0.
+        var (snapshot, orderId) = Build(builder => builder.Delivered());
+        snapshot = Recalculated(WithCharge(snapshot, orderId, charge => [charge, charge with { TxId = $"{charge.TxId}-2" }]));
+
+        AssertReported(snapshot, ViolationRule.Money, orderId, "ne odgovaraju ledger-u");
+        AssertReported(snapshot, ViolationRule.Money, orderId, "stavki tipa Charge je 2");
+    }
+
+    [Fact]
+    public void ChargeWithDoubleAmountIsReported()
+    {
+        var (snapshot, orderId) = Build(builder => builder.Delivered());
+        snapshot = Recalculated(WithCharge(snapshot, orderId, charge => [charge with { AmountCents = 2 * charge.AmountCents }]));
+
+        var violations = AssertReported(snapshot, ViolationRule.Money, orderId, "ne odgovaraju ledger-u");
+        Assert.Single(violations);
+    }
+
+    [Fact]
+    public void TwoChargesOfHalfPriceAreReported()
+    {
+        // Zbir naplata je tačno C, pa iznosi odgovaraju i narudžbi i računu; sporan je samo broj stavki.
+        var (snapshot, orderId) = Build(builder => builder.Delivered());
+        snapshot = Recalculated(WithCharge(snapshot, orderId, charge =>
+        [
+            charge with { AmountCents = charge.AmountCents / 2 },
+            charge with { TxId = $"{charge.TxId}-2", AmountCents = charge.AmountCents - charge.AmountCents / 2 },
+        ]));
+
+        var violations = AssertReported(snapshot, ViolationRule.Money, orderId, "stavki tipa Charge je 2");
+        Assert.Single(violations);
+    }
+
     // Pravilo 3, Money: iznosi i stanje narudžbe (prd.md 7).
 
     [Theory]
@@ -299,6 +335,13 @@ public sealed class MoneyAndSagaRulesTests
 
     private static SystemSnapshot WithAccount(SystemSnapshot snapshot, string userId, Func<Account, Account> change) =>
         snapshot with { Accounts = snapshot.Accounts.Select(account => account.UserId == userId ? change(account) : account).ToArray() };
+
+    /// <summary>Snimak u kojem je stavka Charge narudžbe zamijenjena datim stavkama.</summary>
+    private static SystemSnapshot WithCharge(SystemSnapshot snapshot, string orderId, Func<LedgerEntry, LedgerEntry[]> change) =>
+        snapshot with
+        {
+            Ledger = snapshot.Ledger.SelectMany(entry => entry.TxId == Keys.ChargeTxId(orderId) ? change(entry) : [entry]).ToArray(),
+        };
 
     /// <summary>
     /// Računi ponovo izračunati iz izmijenjenog <c>ledger</c>-a i narudžbi, kao u <see cref="SnapshotBuilder.Build"/>,

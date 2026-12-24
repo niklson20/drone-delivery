@@ -2,7 +2,8 @@ namespace Domain;
 
 /// <summary>
 /// Pravilo 2, DroneState (db.md 11): stanje drona se slaže sa njegovim poljima, sa <c>assignments</c>
-/// i sa <c>flights</c>; isti OrderId nije na dva drona, a dron nema dvije Active dodjele.
+/// i sa <c>flights</c>; svaki let InFlight ima svoj dron InFlight; isti OrderId nije na dva drona, a
+/// dron nema dvije Active dodjele.
 /// </summary>
 public sealed class DroneStateRule : IInvariantRule
 {
@@ -31,6 +32,23 @@ public sealed class DroneStateRule : IInvariantRule
             };
             if (problem is not null)
                 yield return new Violation { Rule = Rule, Subject = drone.DroneId, Details = problem };
+        }
+
+        // Obrnuto od provjere drona: let ne smije ostati InFlight kada ga dron više ne izvršava.
+        foreach (var flight in snapshot.Flights.Where(flight => flight.State == FlightState.InFlight))
+        {
+            if (snapshot.Drones.Any(drone => drone.Status == DroneStatus.InFlight && IsInFlightFor(flight, drone)))
+                continue;
+
+            var actual = snapshot.Drones.FirstOrDefault(drone => drone.DroneId == flight.DroneId);
+            yield return new Violation
+            {
+                Rule = Rule,
+                Subject = flight.OrderId,
+                Details = actual is null
+                    ? $"let InFlight, a dron {flight.DroneId} ne postoji"
+                    : $"let InFlight, a dron {actual.DroneId} je {actual.Status} sa OrderId {actual.OrderId ?? "-"}",
+            };
         }
 
         var sharedOrders = snapshot.Drones

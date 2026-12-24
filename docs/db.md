@@ -449,13 +449,13 @@ Svako pravilo je klasa u `Domain/Invariants/` koja implementira `IInvariantRule`
 
 ### Tačna pravila
 
-C je cijena narudžbe, a [Hold] je 1 ako u `ledger` postoji stavka te vrste za narudžbu, inače 0.
+C je cijena narudžbe. [Hold] je zbir AmountCents svih stavki tog tipa za narudžbu u `ledger`, a 0 ako ih nema. Isto važi za ostale tipove. Računa se stvarni iznos stavki, a ne cijena, da se vidi i naplata ili povrat sa pogrešnim iznosom.
 
 | Pravilo | Kršenje |
 | --- | --- |
 | 1. SlotConflict | dva leta imaju isti (SectorId, Slot) u `Visited`; ili par iz `Visited` nema red u `slots` sa OrderId tog leta |
-| 2. DroneState | Free sa OrderId ili FreeAtSlot; Assigned bez `assignments` Active za taj OrderId i dron; InFlight bez `flights` InFlight za taj OrderId i dron; Returning sa OrderId ili bez FreeAtSlot; Returning kome je FreeAtSlot + 1 < tekući slot; isti OrderId na dva drona; dvije Active dodjele za isti dron |
-| 3. Money | iznosi narudžbe nisu (C·[Hold] − C·[Release] − C·[Charge], C·[Charge], C·([Refund] + [StormRefund])); iznosi ne odgovaraju stanju iz prd.md 7; postoje i Refund i StormRefund; razlog postoji za stanje koje ga nema, ili nedostaje; BalanceCents ≠ Seed + povrati − naplate korisnika; HeldCents ≠ zbir HeldCents narudžbi korisnika; HeldCents > BalanceCents |
+| 2. DroneState | Free sa OrderId ili FreeAtSlot; Assigned bez `assignments` Active za taj OrderId i dron; InFlight bez `flights` InFlight za taj OrderId i dron; `flights` InFlight čiji dron ne postoji, nije InFlight ili ima drugi OrderId; Returning sa OrderId ili bez FreeAtSlot; Returning kome je FreeAtSlot + 1 < tekući slot; isti OrderId na dva drona; dvije Active dodjele za isti dron |
+| 3. Money | iznosi narudžbe (blokirano, naplaćeno, vraćeno) nisu ([Hold] − [Release] − [Charge], [Charge], [Refund] + [StormRefund]); narudžba ima više od jedne stavke istog tipa; iznosi ne odgovaraju stanju iz prd.md 7; postoje i Refund i StormRefund; razlog postoji za stanje koje ga nema, ili nedostaje; BalanceCents ≠ Seed + povrati − naplate korisnika; HeldCents ≠ zbir HeldCents narudžbi korisnika; HeldCents > BalanceCents |
 | 4. ClosedSector | par iz `Visited` ima ClosureId u `slots` |
 | DanglingSlot | red u `slots` sa OrderId za koji: nema sage; saga je Done sa Rejected ili Cancelled; saga je Done sa Refunded, a par nije u `Visited`; saga je Done sa Delivered, a slot nije prošao; ili Attempt reda nije tekući pokušaj sage |
 | DroneOfFinishedSaga | dron Assigned ili InFlight, ili `assignments` Active, za narudžbu čija je saga Done |

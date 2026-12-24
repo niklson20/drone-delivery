@@ -189,6 +189,58 @@ public sealed class DroneAndAirspaceRulesTests
         AssertReported(snapshot, ViolationRule.DroneState, droneId);
     }
 
+    [Fact]
+    public void InFlightFlightWithFreeDroneIsReportedByOrder()
+    {
+        // Saga je Done i dron je Free, a samo je let ostao InFlight.
+        var (snapshot, orderId) = Delivered();
+        snapshot = WithDrone(snapshot, "z0-d1", drone => drone with { Status = DroneStatus.Free, FreeAtSlot = null });
+        snapshot = snapshot with { Flights = Replace(snapshot.Flights, 0, f => f with { State = FlightState.InFlight }) };
+
+        AssertReported(snapshot, ViolationRule.DroneState, orderId);
+        Assert.Contains("dron z0-d1 je Free", Assert.Single(Violations(snapshot)).Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InFlightFlightWithAssignedDroneOfSameOrderIsReportedByOrder()
+    {
+        // Dron ima OrderId tog leta i Active dodjelu, pa je sporno samo njegovo stanje.
+        var (snapshot, droneId) = InProgress(SagaState.InFlight);
+        snapshot = WithDrone(snapshot, droneId, drone => drone with { Status = DroneStatus.Assigned });
+
+        AssertReported(snapshot, ViolationRule.DroneState, snapshot.Flights.Single().OrderId);
+        Assert.Contains($"dron {droneId} je Assigned", Assert.Single(Violations(snapshot)).Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InFlightFlightWhoseDroneFliesAnotherOrderIsReportedByOrder()
+    {
+        // Drugi let odgovara dronu, pa je sporan samo prvi. Visited je prazan da se ne prijavi i SlotConflict.
+        var builder = new SnapshotBuilder();
+        var orderId = builder.InProgress(SagaState.InFlight);
+        var snapshot = builder.Build();
+        var flight = snapshot.Flights.Single();
+        var other = flight with { OrderId = Keys.OrderId("user2", "drugi-let"), Visited = [] };
+        snapshot = WithDrone(snapshot, flight.DroneId, drone => drone with { OrderId = other.OrderId });
+        snapshot = snapshot with { Flights = [flight, other] };
+
+        AssertReported(snapshot, ViolationRule.DroneState, orderId);
+        Assert.Contains($"dron {flight.DroneId} je InFlight sa OrderId {other.OrderId}", Assert.Single(Violations(snapshot)).Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InFlightFlightWithoutDroneIsReportedByOrder()
+    {
+        var builder = new SnapshotBuilder();
+        var orderId = builder.InProgress(SagaState.InFlight);
+        var snapshot = builder.Build();
+        var droneId = snapshot.Flights.Single().DroneId;
+        snapshot = snapshot with { Drones = snapshot.Drones.Where(drone => drone.DroneId != droneId).ToArray() };
+
+        AssertReported(snapshot, ViolationRule.DroneState, orderId);
+        Assert.Contains($"dron {droneId} ne postoji", Assert.Single(Violations(snapshot)).Details, StringComparison.Ordinal);
+    }
+
     // Pravilo 4, ClosedSector.
 
     [Fact]
