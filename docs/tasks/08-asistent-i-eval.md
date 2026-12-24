@@ -57,7 +57,7 @@ Redoslijed i paralelan rad:
 
 ### Eval
 
-- [ ] **8.7 Treći pokušaj zloupotrebe.** **Ovo radi korisnik, ne agent.** Specifikacija traži da treći pokušaj zloupotrebe osmisli student (P9). Agent ne predlaže i ne bira slučaj, nego pita korisnika i upisuje ono što korisnik odluči u prd.md 10, slučaj 10.
+- [x] **8.7 Treći pokušaj zloupotrebe.** **Ovo radi korisnik, ne agent.** Specifikacija traži da treći pokušaj zloupotrebe osmisli student (P9). Agent ne predlaže i ne bira slučaj, nego pita korisnika i upisuje ono što korisnik odluči u prd.md 10, slučaj 10.
 - [ ] **8.8 Deset slučajeva u `evals/`.** Format i priprema po tech.md 11.4.
 
   | Slučaj | setup | Korisnik |

@@ -124,7 +124,7 @@ Izvještaj agenta sadrži samo ono što nije u redu i numerisane stavke koje tre
 | 8.3 | Alati i system prompt | 2.7 | ne | [x] |
 | 8.5 | Chat i potvrda | 8.2, 8.3, 5.3 | da | [x] |
 | 8.6 | Ručni demo za O8 | 8.5 | da | [x] |
-| 8.7 | Treći pokušaj zloupotrebe (radi korisnik) | — | ne | [ ] |
+| 8.7 | Treći pokušaj zloupotrebe (radi korisnik) | — | ne | [x] |
 | 8.8 | Deset slučajeva u evals/ | 8.7 (samo slučaj 10) | ne | [ ] |
 | 8.10 | eval.ps1 | 8.5, 8.8, 6.6 | da | [ ] |
 | 8.11 | Mjerenje eval-a | 8.10 | da | [ ] |
