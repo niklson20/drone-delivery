@@ -2,6 +2,66 @@
 
 Ovdje se upisuju stvarni rezultati skripti, onako kako ih skripte ispišu. Uz svaki rezultat stoje datum, T ili model, i komanda. Rezultat se ne zaokružuje i ne popravlja; ako odstupa od očekivanog, uzrok se upisuje ispod.
 
+Rezultati za O2–O6 su od 24.12.2026, iz commit-a `613deef`. Svaka komanda je pokrenuta jednom, a sve skripte su završile sa izlaznim kodom 0.
+
+## O2: kompenzacije
+
+T = 5 s. Komanda: `.\skripte\deploy.ps1 -SlotSeconds 5 -TestMode`, `.\skripte\seed.ps1`, `.\skripte\kompenzacije.ps1`
+
+Narudžbe korisnika user1 za (4, 3), po jedna za svaki korak:
+
+| Otkaz koraka | Narudžba | Raspoloživo prije | Raspoloživo poslije | Dronovi zone 0 | Zauzeti slotovi |
+| --- | --- | --- | --- | --- | --- |
+| 1 | odbijena, „testni otkaz koraka 1" | 100,00 € | 100,00 € | sva 3 slobodna | nijedan |
+| 2 | odbijena, „testni otkaz koraka 2" | 100,00 € | 100,00 € | sva 3 slobodna | nijedan |
+| 3 | odbijena, „testni otkaz koraka 3" | 100,00 € | 100,00 € | sva 3 slobodna | nijedan |
+| 4 | odbijena, „testni otkaz koraka 4" | 100,00 € | 100,00 € | sva 3 slobodna | nijedan |
+
+Otkaz koraka 3 je na sredini rute: parovi za (3, 2) i (4, 2) su bili zauzeti, pa oslobođeni, a par za (4, 3) nije ni rezervisan.
+
+**Van testnog režima** zaglavlje nema efekta. T = 5 s. Komanda: `.\skripte\deploy.ps1 -SlotSeconds 5`, `.\skripte\seed.ps1`, `.\skripte\kompenzacije.ps1`. Skripta tada šalje jednu narudžbu sa `X-Fail-Step: 2`, i ona je isporučena.
+
+## O3: dupli klik
+
+T = 5 s, na istoj instalaciji kao O2. Komanda: `.\skripte\dupli-klik.ps1`
+
+| Poslato | Odgovora 202 | Različitih orderId | Novih narudžbi | Stanje narudžbe | Račun prije | Račun poslije | Cijena |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 100 | 1 | 1 | isporučena | 100,00 € | 96,10 € | 3,90 € |
+
+## O4: failover
+
+T = 60 s. Komanda: `.\skripte\deploy.ps1 -SlotSeconds 60 -TestMode`, `.\skripte\seed.ps1`, `.\skripte\failover.ps1`
+
+- Narudžba korisnika user7 za (4, 4), sa pauzom od 3 s prije svakog para osim prvog.
+- Primarna replika AirspaceService-a na čvoru `_Node_2` je oborena dok je saga bila u stanju Reserving: par za (3, 2) je bio Reserved, a preostala tri Pending.
+- Nova primarna replika je na čvoru `_Node_0`. Sva 4 para su rezervisana u prvom pokušaju, bez neuspjelih pokušaja.
+- Narudžba je isporučena bez ikakve intervencije, a checker je našao 0 kršenja.
+
+## O5: oluja
+
+T = 15 s. Komanda: `.\skripte\deploy.ps1 -SlotSeconds 15`, `.\skripte\seed.ps1`, `.\skripte\oluja.ps1`
+
+Sektor (4, 4) je zatvoren od slota 119875551 do 119875560, dakle na podrazumijevanih 10 slotova. Pogođene su 3 narudžbe:
+
+| Korisnik | Polazak | Prije zatvaranja | Ishod | Račun poslije |
+| --- | --- | --- | --- | --- |
+| user5 | 119875549 | u letu | vraćena, „oluja" | 100,00 € |
+| user4 | 119875550 | u letu | vraćena, „oluja" | 100,00 € |
+| user6 | 119875551 | u obradi | otkazana, „oluja" | 100,00 € |
+
+Sva 3 drona zone 0 su ponovo slobodna, a checker je našao 0 kršenja.
+
+## O6: invariant checker
+
+Komanda: `.\skripte\invarijante.ps1`. Skripte za O4 i O5 je same pokreću na kraju.
+
+| Poslije | Aktivnih saga | Kršenja |
+| --- | --- | --- |
+| O2 i O3, T = 5 s | 0 | 0 |
+| O5, T = 15 s | 0 | 0 |
+| O4, T = 60 s | 0 | 0 |
+
 ## O7: vruća tačka
 
 Komanda: `.\skripte\deploy.ps1 -SlotSeconds <T>`, `.\skripte\seed.ps1`, `.\skripte\opterecenje.ps1`
