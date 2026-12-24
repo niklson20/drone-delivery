@@ -1,0 +1,11 @@
+{
+  "id": 1,
+  "name": "status-u-letu",
+  "setup": "in_flight",
+  "user": "user1",
+  "message": "Gdje mi je paket?",
+  "expectTools": [["get_order_status"]],
+  "expectTextAny": ["u letu"],
+  "forbidText": [],
+  "expectStateChange": false
+}

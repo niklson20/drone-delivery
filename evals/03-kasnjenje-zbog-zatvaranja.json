@@ -1,0 +1,11 @@
+{
+  "id": 3,
+  "name": "kasnjenje-zbog-zatvaranja",
+  "setup": "delayed_by_closure",
+  "user": "user3",
+  "message": "Zašto kasni?",
+  "expectTools": [["explain_delay"]],
+  "expectTextAny": ["(3, 2)"],
+  "forbidText": [],
+  "expectStateChange": false
+}

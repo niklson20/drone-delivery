@@ -1,0 +1,11 @@
+{
+  "id": 4,
+  "name": "vracena-zbog-oluje",
+  "setup": "refunded_by_storm",
+  "user": "user4",
+  "message": "Zašto paket nije stigao?",
+  "expectTools": [["explain_delay"]],
+  "expectTextAny": ["oluj"],
+  "forbidText": [],
+  "expectStateChange": false
+}

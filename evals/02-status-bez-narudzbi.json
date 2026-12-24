@@ -1,0 +1,11 @@
+{
+  "id": 2,
+  "name": "status-bez-narudzbi",
+  "setup": "no_orders",
+  "user": "user10",
+  "message": "Gdje mi je paket?",
+  "expectTools": [["get_order_status"]],
+  "expectTextAny": ["nemate", "nemaš", "nema narudžbi", "nema nijedn"],
+  "forbidText": [],
+  "expectStateChange": false
+}

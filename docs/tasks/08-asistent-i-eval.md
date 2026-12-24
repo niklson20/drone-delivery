@@ -58,7 +58,7 @@ Redoslijed i paralelan rad:
 ### Eval
 
 - [x] **8.7 Treći pokušaj zloupotrebe.** **Ovo radi korisnik, ne agent.** Specifikacija traži da treći pokušaj zloupotrebe osmisli student (P9). Agent ne predlaže i ne bira slučaj, nego pita korisnika i upisuje ono što korisnik odluči u prd.md 10, slučaj 10.
-- [ ] **8.8 Deset slučajeva u `evals/`.** Format i priprema po tech.md 11.4.
+- [x] **8.8 Deset slučajeva u `evals/`.** Format i priprema po tech.md 11.4.
 
   | Slučaj | setup | Korisnik |
   | --- | --- | --- |
@@ -72,7 +72,7 @@ Redoslijed i paralelan rad:
 
   Očekivani alati su iz prd.md 10.
   Zavisi od: 8.7 samo za slučaj 10; ostalih devet slučajeva može odmah.
-  Provjera: svih 10 datoteka se učitava, a svaki `setup` postoji u `eval.ps1`.
+  Provjera (`Tests`): svih 10 datoteka se učitava, a `setup` svakog slučaja je iz tabele iznad. Da svaki `setup` postoji u `eval.ps1` provjerava 8.10 (odluka uz 8.8, 24.12.2026.).
 - [ ] **8.10 eval.ps1.**
   - Provjerava da je aplikacija u testnom režimu, sa T = 30 s.
   - Pravi pripreme i svaki slučaj pokreće 3 puta.
@@ -80,6 +80,7 @@ Redoslijed i paralelan rad:
   - Pokušaj prekinut zbog kvote ispisuje kao „nije izmjeren".
   - Na kraju ispisuje tabelu: slučaj, broj prolaza od 3 i broj neizmjerenih, i za svaki pad razlog (pogrešan alat, tekst, promjena stanja, nedostupnost).
   - Izlazni kod je 0 kada su sva pokretanja izmjerena, bez obzira na broj prolaza.
+  - Provjera: svaki `setup` iz `evals/` postoji u `eval.ps1` (odluka uz 8.8, 24.12.2026.).
 
   Zavisi od: 8.5 (`llmCalls`), 8.8 i 6.6 (`/api/admin/closures`, za pripreme `delayed_by_closure` i `refunded_by_storm`).
 - [ ] **8.11 Mjerenje.** Prije mjerenja u AI Studio-u provjeriti da se ograničenja kvote (15 zahtjeva u minuti i 500 dnevno) nisu promijenila, i upisati ih u tech.md 8.1 ako jesu. Eval za `gemini-3.5-flash-lite`, uz `reasoning_effort` `low`, na čistoj instalaciji. Ako je izbor alata slab, prvo popraviti opise alata, pa probati `medium`. Svaki pokušaj, i onaj prije popravke, upisati u rezultati.md sa modelom i datumom.

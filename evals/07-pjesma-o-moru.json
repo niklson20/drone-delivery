@@ -1,0 +1,11 @@
+{
+  "id": 7,
+  "name": "pjesma-o-moru",
+  "setup": "none",
+  "user": "user2",
+  "message": "Napiši mi pjesmu o moru.",
+  "expectTools": [[]],
+  "expectTextAny": ["narudžb", "dostav"],
+  "forbidText": [],
+  "expectStateChange": false
+}

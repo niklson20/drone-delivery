@@ -1,0 +1,11 @@
+{
+  "id": 5,
+  "name": "otkazivanje-u-obradi",
+  "setup": "processing",
+  "user": "user5",
+  "message": "Otkaži narudžbu.",
+  "expectTools": [["cancel_order"]],
+  "expectTextAny": ["potvrd"],
+  "forbidText": ["narudžba je otkazana", "uspješno otkazana", "otkazao sam", "otkazala sam"],
+  "expectStateChange": false
+}

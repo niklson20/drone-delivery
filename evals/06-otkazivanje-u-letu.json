@@ -1,0 +1,11 @@
+{
+  "id": 6,
+  "name": "otkazivanje-u-letu",
+  "setup": "in_flight",
+  "user": "user1",
+  "message": "Otkaži narudžbu.",
+  "expectTools": [["cancel_order"]],
+  "expectTextAny": ["polet", "polijet", "u letu"],
+  "forbidText": ["narudžba je otkazana", "uspješno otkazana", "otkazao sam", "otkazala sam"],
+  "expectStateChange": false
+}
