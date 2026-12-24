@@ -36,6 +36,7 @@ Ručni demo (zadatak 8.6). Za svaki kriterijum iz prd.md 9: koraci, šta je prik
 
 - Koraci: klik na „Potvrdi" iz kriterijuma 1, pa još jedan klik na isto dugme. Oba zahtjeva imaju isti Idempotency-Key.
 - Prikazano: poslije prvog klika „Otkazivanje je prihvaćeno." (202), a poslije drugog „Narudžba je već završena." (409 `already_finished`).
+- Napomena: od 24.12.2026. (zadatak 5.3) drugi klik daje 202 i „Otkazivanje je prihvaćeno.", a stanje se i dalje ne mijenja.
 
 Stanje za kriterijume 1 i 2 (user1 je prije narudžbe imao 100,00 €):
 

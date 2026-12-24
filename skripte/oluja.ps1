@@ -8,8 +8,8 @@
     sa servera (DefaultClosureSlots, 10). Izlazni kod je 0 samo ako su prve dvije narudžbe vraćene, a treća
     otkazana, sve tri zbog oluje, sva tri računa su kao prije, svi dronovi su slobodni i checker ne nalazi
     kršenja. Ako je sektor još zatvoren iz ranijeg pokretanja, skripta prvo čeka da se otvori,
-    ali najviše 5 slotova duže od trajanja novog zatvaranja. Poslije dužeg zatvaranja zato treba sačekati da se
-    sektor otvori ili ponovo pokrenuti deploy.ps1 i seed.ps1.
+    ali najviše 5 slotova duže od trajanja novog zatvaranja, koje se pri tome računa kao najmanje 10 slotova.
+    Poslije dužeg zatvaranja zato treba sačekati da se sektor otvori ili ponovo pokrenuti deploy.ps1 i seed.ps1.
     Prije pokretanja: deploy.ps1 -SlotSeconds 15, pa seed.ps1.
 
 .PARAMETER ClosureSlots
@@ -203,10 +203,11 @@ try {
 
     # 1. Početno stanje: sva 3 drona zone 0 slobodna i nijedan sektor rute zatvoren.
     $slotSeconds = (Get-Summary).SlotSeconds
-    # Trajanje sa servera se zna tek poslije zatvaranja; do tada se rok računa sa 10 slotova.
+    # Trajanje sa servera se zna tek poslije zatvaranja; do tada se rok računa sa najmanje 10 slotova, jer dron
+    # iz ranije narudžbe može biti zauzet do oko 11 slotova, a sektor još zatvoren iz ranijeg pokretanja.
     $slotsGiven = $PSBoundParameters.ContainsKey('ClosureSlots')
     $durationSlots = if ($slotsGiven) { $ClosureSlots } else { 10 }
-    $flowTimeout = [TimeSpan]::FromSeconds(($durationSlots + 5) * $slotSeconds)
+    $flowTimeout = [TimeSpan]::FromSeconds(([math]::Max($durationSlots, 10) + 5) * $slotSeconds)
     $read = @{ Before = $null }
     Write-Host "T = $slotSeconds s. Čekam da sva $zoneDroneCount drona zone 0 budu slobodna i da ruta bude otvorena..."
     $ready = Wait-Until -Timeout $flowTimeout -Description 'dronovi zone 0 su slobodni, a ruta otvorena' -Condition {
