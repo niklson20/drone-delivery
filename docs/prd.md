@@ -1,6 +1,6 @@
 # PRD: dostava dronovima
 
-Ovaj dokument opisuje **šta** sistem radi i kako se provjerava da to radi ispravno. Model podataka je u `db.md`, a arhitektura i mehanizmi u `tech.md`. Izvor zahtjeva je [specifikacija projekta](../Predmetni%20projekat%20-%20Dostava%20dronovima.md). Pravila kojih tamo nema označena su sa P1–P10 i objašnjena u poglavlju 11.
+Ovaj dokument opisuje **šta** sistem radi i kako se provjerava da to radi ispravno. Model podataka je u `db.md`, a arhitektura i mehanizmi u `tech.md`. Izvor zahtjeva je specifikacija projekta. Pravila kojih tamo nema označena su sa P1–P10 i objašnjena u poglavlju 11.
 
 ## 1. Cilj
 

@@ -81,7 +81,7 @@ internal sealed class OrderService : StatefulService, IOrderService, IOrderQueri
         }
 
         var result = new SeedResult { Outcome = SeedOutcome.Ok };
-        // Bez iznosa i stanja računa (CLAUDE.md, Logovi).
+        // Bez iznosa i stanja računa.
         _logger.LogInformation("SeedAccount {UserId}: {Outcome}, novi seed: {Created}",
             userId, result.Outcome, created);
         return result;
